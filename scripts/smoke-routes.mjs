@@ -37,6 +37,12 @@ async function main() {
   const standards = await expectStatus('/editorial-standards/', 200);
   const standardsHtml = await standards.text();
   assert.match(standardsHtml, /<h1>Editorial standards and corrections<\/h1>/);
+  const privacy = await expectStatus('/privacy/', 200);
+  const privacyHtml = await privacy.text();
+  assert.match(privacyHtml, /<h1>Privacy notice<\/h1>/);
+  const terms = await expectStatus('/terms/', 200);
+  const termsHtml = await terms.text();
+  assert.match(termsHtml, /<h1>Terms of use<\/h1>/);
 
   for (const [path, title] of [
     ['/issues/01/', 'Issue No. 01'],

@@ -206,6 +206,7 @@ test('every enabled link and fragment resolves; catalog and footer work on mobil
       .evaluateAll((links) => links.map((link) => link.href));
     for (const href of new Set(links)) {
       const url = new URL(href);
+      if (!['http:', 'https:'].includes(url.protocol)) continue;
       const response = await page.request.get(`${url.origin}${url.pathname}`);
       expect(response.status(), href).toBe(200);
       if (url.hash) {
