@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * *"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -68,6 +70,28 @@ jobs:
           path: |
             test-results/
             playwright-report/
+          retention-days: 14
+
+  perf:
+    name: Performance budget
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run perf:check
+      - name: Upload performance artifacts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: performance-artifacts
+          path: performance-artifacts/
           retention-days: 14
 
   deploy-staging:
