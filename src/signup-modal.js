@@ -192,7 +192,9 @@ export function initSignup(options = {}, intro) {
     clearTimeout(closeTimer);
     isOpen = true;
     const candidate = trigger instanceof HTMLElement ? trigger : document.activeElement;
-    if (candidate && !root.contains(candidate)) lastFocus = candidate;
+    if (candidate && candidate !== document.body && !root.contains(candidate))
+      lastFocus = candidate;
+    else if (!trigger) lastFocus = document.getElementById('main');
     root.hidden = false;
     lockBackground();
     animationFrame = requestAnimationFrame(() => {
@@ -383,6 +385,8 @@ export function initSignup(options = {}, intro) {
     } else {
       scrollHandler = tryAuto;
       window.addEventListener('scroll', scrollHandler, { passive: true });
+      // A restored page or deep link may already be past the threshold.
+      tryAuto();
     }
   }
 

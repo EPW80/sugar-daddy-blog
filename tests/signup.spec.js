@@ -541,6 +541,49 @@ test('scrolling does not reopen a popup already dismissed in this visit, even wi
   await expect(dialog(page)).toBeHidden();
 });
 
+test('a failed module load falls back to a clear message', async ({ page }) => {
+  await page.route(/\/assets\/main-.*\.js$/, (route) => route.abort());
+  await page.goto('/inner-circle/');
+  await expect(page.locator('[data-signup-status]')).toHaveText(
+    'Sign-up is still loading. If it doesn’t become available, reload this page.',
+  );
+  await page.clock.fastForward(9000);
+  await expect(page.locator('[data-signup-status]')).toHaveText(
+    'Sign-up is temporarily unavailable. Reload the page or try again later.',
+  );
+});
+
+test('an already-scrolled page is checked on initialization', async ({ page }) => {
+  await page.goto('/?sd_intro=0');
+  await page.evaluate(() =>
+    scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * 0.45),
+  );
+  await page.evaluate(() => window.SDSignup.init({ demo: true }));
+  await expect(dialog(page)).toBeVisible();
+});
+
+test('closing an auto-opened modal returns focus to the main content', async ({ page }) => {
+  await page.goto('/?sd_intro=0');
+  await page.evaluate(() => window.SDSignup.init({ demo: true }));
+  await page.evaluate(() =>
+    scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * 0.45),
+  );
+  await expect(dialog(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toBeHidden();
+  await expect(page.locator('#main')).toBeFocused();
+});
+
+test('the mobile sheet prevents background scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page, '/?sd_popup=1');
+  await expect(dialog(page)).toBeVisible();
+  const before = await page.evaluate(() => scrollY);
+  await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(100);
+  expect(await page.evaluate(() => scrollY)).toBe(before);
+});
+
 for (const path of ['/', '/inner-circle/']) {
   test(`${path} loads its fonts locally with no external requests`, async ({ page }) => {
     const external = [];

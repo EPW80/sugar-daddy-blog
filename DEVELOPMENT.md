@@ -84,7 +84,7 @@ administrator access, run `npm test -- --project=chromium` locally and leave Web
 | `assets/` | Original SVG placeholders, packaged by Vite from HTML references |
 | `public/` | `_headers`, favicon, social image and font licences copied into deployments |
 | `reference/` / `screenshots/` | Original design resources, excluded from production |
-| `tests/` | Full Chromium regression suite and shared WebKit flow checks |
+| `tests/` | Full Chromium suite, shared WebKit flows and mobile signup checks |
 | `scripts/performance.mjs` | Repeatable mobile benchmark, traces, screenshots and budget gate |
 | `scripts/smoke-routes.mjs` | Route, metadata, health and header checks against a running host |
 | `scripts/check-secrets.mjs` | CI secret-pattern scan over tracked files |
