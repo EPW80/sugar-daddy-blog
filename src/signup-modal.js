@@ -12,7 +12,9 @@ const messages = {
   rejected: 'That email address wasn’t accepted. Check it and try again.',
   limited: 'Too many requests. Wait a moment and try again.',
   timeout: 'The request took too long. Please try again.',
+  resubscribe: 'This address was previously removed from the list. Contact us to rejoin.',
   unavailable: 'Sign-up coming soon',
+  temporarilyUnavailable: 'Sign-up is temporarily unavailable. Try again in a moment.',
 };
 
 function demoDelay(signal) {
@@ -62,6 +64,7 @@ export function initSignup(options = {}, intro) {
   let isOpen = false;
   let success = false;
   let loading = false;
+  let disabledByServer = false;
   let destroyed = false;
   let lastFocus;
   let autoTimer;
@@ -111,10 +114,25 @@ export function initSignup(options = {}, intro) {
 
   function setLoading(value) {
     loading = value;
-    submit.disabled = value || !available;
+    submit.disabled = value || !available || disabledByServer;
     input.readOnly = value;
     submit.textContent = value ? 'Sending…' : 'Request entry';
     form.setAttribute('aria-busy', String(value));
+  }
+
+  function setUnavailable() {
+    disabledByServer = true;
+    controls.disabled = true;
+    setLoading(false);
+    setError();
+    status.textContent = messages.unavailable;
+    status.hidden = false;
+    document.querySelectorAll('[data-signup-availability]').forEach((label) => {
+      label.hidden = false;
+    });
+    (cfg.standalone ? root : root.querySelector('.sd-modal__close'))?.focus({
+      preventScroll: true,
+    });
   }
 
   function showSuccess(value) {
@@ -237,7 +255,7 @@ export function initSignup(options = {}, intro) {
 
   async function onSubmit(event) {
     event.preventDefault();
-    if (loading || destroyed || !available) return;
+    if (loading || destroyed || !available || disabledByServer) return;
     const email = input.value.trim();
     if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
       setError(!email ? messages.empty : messages.invalid, true);
@@ -273,6 +291,12 @@ export function initSignup(options = {}, intro) {
           signal: request.signal,
           redirect: 'error',
         });
+        const contentType = response.headers
+          .get('content-type')
+          ?.split(';')[0]
+          .trim()
+          .toLowerCase();
+        if (response.redirected) throw new Error(messages.server);
         if (response.status === 422) throw new Error(messages.rejected);
         if (response.status === 429) {
           const retryAfter = response.headers.get('Retry-After')?.trim();
@@ -285,13 +309,27 @@ export function initSignup(options = {}, intro) {
           track('signup_submit_error', { message: messages.limited });
           return;
         }
-        if (
-          (!response.ok && response.status !== 409) ||
-          response.redirected ||
-          response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !==
-            'application/json'
-        )
+        if (response.status === 409 || response.status === 503) {
+          const body =
+            contentType === 'application/json' ? await response.json().catch(() => null) : null;
+          if (body?.code === 'resubscribe_required') {
+            setError(messages.resubscribe);
+            track('signup_submit_error', { message: messages.resubscribe });
+            return;
+          }
+          if (body?.code === 'disabled') {
+            setUnavailable();
+            track('signup_unavailable');
+            return;
+          }
+          if (body?.code === 'provider_unavailable' || body?.code === 'unavailable') {
+            setError(messages.temporarilyUnavailable);
+            track('signup_submit_error', { message: messages.temporarilyUnavailable });
+            return;
+          }
           throw new Error(messages.server);
+        }
+        if (!response.ok || contentType !== 'application/json') throw new Error(messages.server);
         const acknowledgement = await response.json();
         if (acknowledgement?.ok !== true) throw new Error(messages.server);
       } else {

@@ -191,9 +191,12 @@ State lives in `localStorage` under `sd_signup_v1` as `{ dismissedAt, subscribed
 | Invalid | Fails `^[^\s@]+@[^\s@]+\.[^\s@]{2,}$` | "That email doesn't look right. Check it and try again." |
 | Offline | `navigator.onLine === false` | "You appear to be offline. Check your connection and try again." |
 | Loading | Request in flight | Button disabled, label "Sending…", form `aria-busy="true"`. |
-| Server error | Non-2xx response (except 409) or network failure | "Something went wrong on our end. Try again in a moment." The input keeps its value. |
-| Already subscribed | HTTP **409** | Treated as success, so the modal never reveals whether an address is already on the list. |
-| Success | 2xx response | Swap to the success view, focus the success title, store `subscribedAt`. |
+| Server error | Non-2xx response, redirect or malformed acknowledgement | "Something went wrong on our end. Try again in a moment." The input keeps its value. |
+| Temporarily unavailable | 503 with `code: provider_unavailable` | "Sign-up is temporarily unavailable. Try again in a moment." The input keeps its value. |
+| Disabled | 503 with `code: disabled` | "Sign-up coming soon"; form disabled until the service is re-enabled. |
+| Previously removed | 409 with `code: resubscribe_required` | "This address was previously removed from the list. Contact us to rejoin." |
+| Success | 202 response | Swap to the success view, focus the success title, store `subscribedAt`. |
+| Already subscribed | 202 response, same as success | The endpoint returns the same status and body for new and existing contacts; it does not reveal list membership. |
 
 Validation runs on the client only on submit, never on blur. That keeps errors out of the reader's way while they type. **The server must validate again.**
 
@@ -204,20 +207,25 @@ POST {endpoint}
 Content-Type: application/json
 { "email": "reader@example.com", "source": "homepage-popup", "page": "/" }
 
-201 Created      → success (double opt-in email sent)
-409 Conflict     → already subscribed (client shows success)
-422 Unprocessable→ invalid email (client shows the server-error message; message copy TBD)
+202 Accepted     → accepted for delivery (new, pending, subscribed, or resubscribed)
+409 Conflict     → { "code": "resubscribe_required" } the address was previously removed
+422 Unprocessable→ invalid email
 429 Too Many     → rate-limited
-5xx              → client shows the server-error message
+503              → { "code": "disabled" | "provider_unavailable" | "unavailable" }
 ```
 
-Backend requirements: **double opt-in** (the success copy promises a confirmation email), rate-limit by IP and by email, honeypot or Turnstile against bots, and record a consent timestamp and source. Connect it to the ESP (Klaviyo, Beehiiv, ConvertKit, etc.; to be decided).
+All accepted outcomes return the same `202 {"ok":true}` so the response cannot be used to
+check whether an address is already on the list. Backend requirements: **double opt-in**
+(the success copy promises a confirmation email), rate-limit by IP and by email, refund
+transient provider failures, honeypot or Turnstile against bots, and record a consent
+timestamp and source. The implementation uses Mailchimp; update this section if the
+provider changes.
 
 ### Analytics events
 
 Pass `onEvent(name, props)` to `SDSignup.init` and forward to your analytics tool:
 
-`signup_modal_open {trigger: auto|click}` · `signup_modal_close {reason: escape|scrim|button}` · `signup_submit_success` · `signup_submit_error {message}`
+`signup_modal_open {trigger: auto|click}` · `signup_modal_close {reason: escape|scrim|button}` · `signup_submit_success` · `signup_submit_error {message}` · `signup_unavailable` · `signup_demo_complete`
 
 ---
 

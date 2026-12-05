@@ -123,21 +123,26 @@ A filled `website` honeypot is rejected before Mailchimp is contacted.
 
 | Response | Client behavior |
 | --- | --- |
-| Nonredirected 2xx or 409, `Content-Type: application/json`, JSON object with `ok: true` | Confirmation view, popup suppression timestamp and success event |
+| 202, `Content-Type: application/json`, JSON object with `ok: true` | Confirmation view, popup suppression timestamp and success event. New, pending, subscribed, and successfully resubscribed contacts all receive this same response so the endpoint does not reveal list membership. |
+| 409 with `code: "resubscribe_required"` | Truthful “previously removed” message. No success view or suppression timestamp. |
 | 422 | Address rejection message; field marked invalid |
 | 429 | Wait-and-retry message with the delay when `Retry-After` provides seconds. The address is preserved. |
+| 503 with `code: "disabled"` | Sign-up unavailable; form disabled until redeploy |
+| 503 with `code: "provider_unavailable"` or `code: "unavailable"` | Temporary retry message. The address is preserved. |
 | Redirect, HTML, empty/malformed JSON, missing or false acknowledgement, other failures | Generic retry message. The address is preserved. |
 | No response within 15 seconds, including a stalled response body | Timeout message; form enabled for retry |
 
-An empty 204 response is not an acknowledgement under this contract. Align the eventual
-backend with this contract before enabling it. API/network errors do not incorrectly mark
-the address as invalid. Validation occurs on submit and clears as the reader types.
-The input becomes read-only during submission to keep the visible address consistent
+An empty 204 response is not an acknowledgement under this contract. API/network errors do not
+incorrectly mark the address as invalid. Validation occurs on submit and clears as the reader
+types. The input becomes read-only during submission to keep the visible address consistent
 with the request being sent. Reinitialization cancels outstanding API or demo work.
 
-A successful backend response must mean that the double-opt-in confirmation was accepted
-for delivery. Acknowledgements and duplicate responses show the same conditional inbox
-instructions. “Use a different email” opens a blank form while preserving popup
+A successful response means the double-opt-in confirmation was accepted for delivery. When
+Mailchimp reports `Member Exists`, the Worker looks up the member: subscribed/pending members
+receive the same 202, unsubscribed/cleaned members are patched back to `pending`, and an
+unmailable record returns the resubscribe-required error rather than a false success.
+Provider failures are refunded from the IP/email rate-limit counters so transient outages do
+not lock a reader out. “Use a different email” opens a blank form while preserving popup
 suppression for the current browser.
 
 ### Live signup launch gate
@@ -150,6 +155,9 @@ suppression for the current browser.
    consent recording and the provider integration.
 4. Submit a staging request through the signup form to a test inbox. Verify the
    email arrives, follow its link, and confirm the provider marks the address opted in.
+   Add one already-subscribed and one unsubscribed test address; the duplicate must return
+   the same acceptance response, and the unsubscribed address must receive a fresh
+   confirmation or a truthful resubscribe message.
 5. After those checks pass, set `SD_PRODUCTION_DOMAIN` and rebuild with the production
    `VITE_SIGNUP_ENDPOINT`. Run `npm run smoke:routes -- <origin> --cloudflare
    --signup-enabled --editorial=published` and check the security headers with `curl -I`.
@@ -201,7 +209,8 @@ window.SDSignup.init({
 `init` replaces the controller and listeners, resets the form view and ignores old results.
 The default adapter dispatches `sd:analytics` events on `window` with `{ name, props }`
 in `event.detail`. Events are `signup_modal_open`, `signup_modal_close`,
-`signup_submit_success`, `signup_submit_error`, and the separate `signup_demo_complete`.
+`signup_submit_success`, `signup_submit_error`, `signup_unavailable`, and the separate
+`signup_demo_complete`.
 No email is included in event props or localStorage. Only suppression timestamps are
 persisted under `sd_signup_v1`; demo completion does not set `subscribedAt`.
 
@@ -315,7 +324,8 @@ Apply D1 migrations separately before deploying a change that depends on them.
 1. Select the Sugar Daddy Cloudflare account. Create distinct D1 databases for
    `sugar-daddy-staging` and `sugar-daddy`. Apply the committed schema to the intended
    database with `npx cf d1 migrations apply "$SD_D1_DATABASE_ID"`. The Worker removes
-   expired counters daily at 04:00 UTC.
+   expired counters daily at 04:00 UTC while signup is enabled; rows left after disabling are
+   purged on the next enabled run.
 2. Create separate Mailchimp audiences for staging and production. In each, configure
    text fields with merge tags `SDSOURCE` and `SDCONSENT`, with no other required merge
    fields. Set the audience sender and confirmation message, enable the final welcome

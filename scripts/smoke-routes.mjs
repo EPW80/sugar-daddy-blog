@@ -118,6 +118,12 @@ async function main() {
     assert.equal(home.headers.get('x-frame-options'), 'DENY');
     assert.match(home.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
     assert.match(home.headers.get('permissions-policy') ?? '', /geolocation=\(\)/);
+    const health = await expectStatus('/api/newsletter/health', 200, 'application/json');
+    const healthBody = await health.json();
+    assert.equal(healthBody.signup, signupEnabled, 'Health should report signup readiness');
+    if (signupEnabled)
+      assert.deepEqual(healthBody.checks, { d1: true, provider: true }, 'Health checks');
+
     const endpoint = '/api/newsletter/subscribe';
     const get = await expectStatus(endpoint, 405, 'application/json');
     assert.equal(get.headers.get('Allow'), 'POST');
