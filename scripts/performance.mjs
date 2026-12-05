@@ -222,6 +222,38 @@ try {
     await context.close();
   }
   await writeFile(resolve(artifacts, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
+
+  const budget = {
+    lcpMs: 1000,
+    signupReadyMs: 800,
+    cls: 0.02,
+    fontTransferBytes: 200 * 1024,
+  };
+  const failures = [];
+  for (const page of report.pages) {
+    if (typeof page.lcpMs === 'number' && page.lcpMs > budget.lcpMs)
+      failures.push(`${page.name}: LCP ${Math.round(page.lcpMs)}ms > ${budget.lcpMs}ms`);
+    if (typeof page.signupReadyMs === 'number' && page.signupReadyMs > budget.signupReadyMs)
+      failures.push(
+        `${page.name}: signup ready ${Math.round(page.signupReadyMs)}ms > ${budget.signupReadyMs}ms`,
+      );
+    if (typeof page.cls === 'number' && page.cls > budget.cls)
+      failures.push(`${page.name}: CLS ${page.cls.toFixed(4)} > ${budget.cls}`);
+    if (
+      typeof page.fontTransferBytes === 'number' &&
+      page.fontTransferBytes > budget.fontTransferBytes
+    )
+      failures.push(
+        `${page.name}: font transfer ${page.fontTransferBytes}B > ${budget.fontTransferBytes}B`,
+      );
+    if (page.errors?.length) failures.push(`${page.name}: ${page.errors.length} page error(s)`);
+  }
+  if (failures.length) {
+    console.error(`Performance budget failed:\n${failures.join('\n')}`);
+    process.exitCode = 1;
+  } else {
+    console.log('Performance budget passed.');
+  }
 } finally {
   await browser?.close();
   await new Promise((resolveClose, reject) =>

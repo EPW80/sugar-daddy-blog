@@ -35,7 +35,8 @@ npm run test:ui                         # interactive runner; also uses a fresh 
 npm run build                          # deployment output in dist/
 npm run preview                        # inspect deployment output locally
 npm run smoke:routes -- http://127.0.0.1:4173  # checks a running preview or staging host
-npm run perf                           # isolated mobile benchmark, traces and screenshots
+npm run perf                           # isolated mobile benchmark, traces, screenshots and budget gate
+npm run perf:check                     # same benchmark; fails on a budget regression
 ```
 
 Tests build the editorial preview in a separate directory from `dist/` with an empty
@@ -84,7 +85,7 @@ administrator access, run `npm test -- --project=chromium` locally and leave Web
 | `public/` | `_headers`, favicon, social image and font licences copied into deployments |
 | `reference/` / `screenshots/` | Original design resources, excluded from production |
 | `tests/` | Full Chromium regression suite and shared WebKit flow checks |
-| `scripts/performance.mjs` | Repeatable mobile benchmark and Chrome traces |
+| `scripts/performance.mjs` | Repeatable mobile benchmark, traces, screenshots and budget gate |
 | `scripts/smoke-routes.mjs` | Route, metadata, health and header checks against a running host |
 | `scripts/check-secrets.mjs` | CI secret-pattern scan over tracked files |
 

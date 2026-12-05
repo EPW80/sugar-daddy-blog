@@ -16,6 +16,7 @@
     "check:secrets": "node scripts/check-secrets.mjs",
     "smoke:routes": "node scripts/smoke-routes.mjs",
     "perf": "node scripts/performance.mjs",
+    "perf:check": "node scripts/performance.mjs",
     "lint": "biome check .",
     "format": "biome check --write .",
     "test:newsletter": "node --test scripts/newsletter.test.mjs",

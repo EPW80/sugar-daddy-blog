@@ -71,3 +71,13 @@ On the throttled mobile profile, the first-visit intro unlocked naturally at 4.9
 from navigation. Tapping **Skip intro** or pressing Escape unlocked the page in 311 ms from
 activation and moved focus to the main content in both cases. The benchmark records both
 skip paths alongside natural playback in `performance-artifacts/report.json`.
+
+## Performance budget gate
+
+`npm run perf` now writes the report and then enforces a budget. It exits nonzero when any
+measured page exceeds **1000ms LCP**, **800ms signup readiness**, **0.02 CLS**, **200KiB font
+transfer**, or records a JavaScript error. The current local baseline is well inside those
+limits (homepage LCP 660ms, signup ready 504ms, CLS 0.0103; standalone signup LCP 584ms,
+ready 443ms; font transfer 180KiB). `npm run perf:check` is the same command, named for CI
+or nightly use. Run it on a quiet machine; the values are single-run laboratory numbers, not
+field percentiles.
