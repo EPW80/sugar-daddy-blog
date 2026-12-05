@@ -150,12 +150,11 @@ Fonts load from Google Fonts with `display=swap`. Load these weights only: Playf
 
 ### Trigger rules
 
-**Why these rules:** the brief asks for the pop-up "when the user reaches the page". On desktop that's a short delay. On mobile, a modal that covers content on arrival can [hurt Google rankings](https://developers.google.com/search/docs/appearance/avoid-intrusive-interstitials) and annoys readers, so mobile waits for a sign of engagement instead.
+**Why these rules:** the brief asks for the pop-up "when the user reaches the page". A modal that covers content on arrival can [hurt Google rankings](https://developers.google.com/search/docs/appearance/avoid-intrusive-interstitials) and annoys readers, so the implemented rule waits for a sign of engagement: 40% of the scrollable page on every viewport. Mobile presents a bottom sheet. This intentionally replaces the original 1.5-second desktop delay; see `DEVELOPMENT.md`.
 
 | Condition | Behavior |
 |---|---|
-| Desktop (≥768px) | Auto-opens **1.5s** after load (`desktopDelayMs`). |
-| Mobile (<768px) | Auto-opens once the reader scrolls **40%** of the page (`mobileScrollRatio`), as a **bottom sheet**. |
+| All viewports | Auto-opens once the reader scrolls **40%** of the scrollable page (`scrollRatio`). Mobile presents a **bottom sheet**. This is the implemented behavior and intentionally replaces the original 1.5s desktop delay; see `DEVELOPMENT.md`. |
 | Already subscribed (`subscribedAt` stored) | Never auto-opens. |
 | Dismissed in the last **14 days** (`suppressDays`) | Never auto-opens. |
 | Opened by clicking "Request entry" or "Subscribe" (`[data-sd-signup-open]`) | Always opens, ignoring suppression. |
@@ -171,16 +170,15 @@ State lives in `localStorage` under `sd_signup_v1` as `{ dismissedAt, subscribed
 | Eyebrow | ◆ Members only | 20 chars |
 | Title | Join the *Inner Circle* | 30 chars (2 lines at desktop) |
 | Lede | One private letter every Sunday: the training, bloodwork, sleep and grooming notes actually worth your time. | 140 chars |
-| Perks (3) | Members-only issues and long reads · First look at the Ask Daddy desk · No spam. Leave in one click. | 40 chars each. Hidden on mobile. |
+| Perks (2) | A short note from the editors · Links to the week’s stories | 40 chars each. Hidden on mobile. |
 | Label | Email address | — |
 | Placeholder | you@example.com | — |
 | Button | Request entry → "Sending…" while loading | 16 chars |
 | Footnote | By requesting entry, you agree to receive the Sunday letter and accept our [Privacy Notice](/privacy/). Unsubscribe anytime. | — |
 | Dismiss | Not now | — |
-| Success eyebrow | ◆ You're on the list | — |
-| Success title | Welcome to the *Inner Circle.* | — |
-| Success body | A confirmation link is on its way to **{email}**. Your first letter arrives Sunday. | Long emails wrap (`word-break: break-all`). |
-| Success button | Back to the issue | — |
+| Success title | Check your inbox | — |
+| Success body | Conditional: if confirmation is still needed, look for a link in your inbox or spam folder; once confirmed, the Sunday letter follows. Demo mode states that no email was sent. The address is intentionally not echoed. | — |
+| Success button | Back to home | — |
 
 ### Form states
 

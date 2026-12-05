@@ -18,7 +18,7 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     {
       name: 'webkit-smoke',
-      testMatch: ['**/flows.spec.js', '**/intro.spec.js'],
+      testMatch: ['**/flows.spec.js', '**/intro.spec.js', '**/signup.webkit.spec.js'],
       use: { ...devices['Desktop Safari'] },
     },
   ],

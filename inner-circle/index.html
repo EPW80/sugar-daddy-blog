@@ -85,5 +85,16 @@
   </footer>
 
   <script type="module" src="/src/main.js"></script>
+  <script>
+    // If the module fails to load, do not leave the disabled form saying "loading" forever.
+    setTimeout(() => {
+      var root = document.getElementById('sd-signup');
+      var status = root?.querySelector('[data-signup-status]');
+      if (root && !root.dataset.signupReady && status) {
+        status.textContent = 'Sign-up is temporarily unavailable. Reload the page or try again later.';
+        status.hidden = false;
+      }
+    }, 8000);
+  </script>
 </body>
 </html>
