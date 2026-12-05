@@ -174,7 +174,7 @@ test('a new visit shows the popup again when nothing was dismissed', async ({ pa
   await later.close();
 });
 
-for (const status of [201, 409, 422, 429, 500]) {
+for (const status of [202, 422, 429, 500]) {
   test(`API response ${status} follows the handoff contract`, async ({ page }) => {
     let payload;
     await page.route('**/api/newsletter/subscribe', async (route) => {
@@ -186,7 +186,7 @@ for (const status of [201, 409, 422, 429, 500]) {
     await trigger(page).click();
     await page.getByLabel('Email address').fill(email);
     await submit(page).click();
-    if ([201, 409].includes(status)) {
+    if (status === 202) {
       await expect(page.getByRole('heading', { name: 'Check your inbox' })).toBeVisible();
       await expect(page.locator('[data-success-live]')).toHaveText(
         'If your address still needs confirmation, look for a link in your inbox or spam folder. Once confirmed, you’ll receive the Sunday letter.',
@@ -218,6 +218,62 @@ test('offline error keeps the form ready for retry', async ({ page, context }) =
   await submit(page).click();
   await expect(page.getByRole('alert')).toContainText('You appear to be offline.');
   await expect(submit(page)).toBeEnabled();
+});
+
+test('a disabled endpoint shows the unavailable state and stops retrying', async ({ page }) => {
+  await page.route('**/api/subscribe', (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: '{"error":"Signup unavailable","code":"disabled"}',
+    }),
+  );
+  await visit(page, '/?sd_popup=0', { endpoint: '/api/subscribe' });
+  await trigger(page).click();
+  await page.getByLabel('Email address').fill(email);
+  await submit(page).click();
+  await expect(page.locator('[data-signup-status]')).toHaveText('Sign-up coming soon');
+  await expect(page.getByLabel('Email address')).toBeDisabled();
+  await expect(submit(page)).toBeDisabled();
+  expect(await page.evaluate(() => localStorage.getItem('sd_signup_v1'))).toBeNull();
+});
+
+test('a provider outage is retryable and keeps the address', async ({ page }) => {
+  await page.route('**/api/subscribe', (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: '{"error":"Signup temporarily unavailable","code":"provider_unavailable"}',
+    }),
+  );
+  await visit(page, '/?sd_popup=0', { endpoint: '/api/subscribe' });
+  await trigger(page).click();
+  await page.getByLabel('Email address').fill(email);
+  await submit(page).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'Sign-up is temporarily unavailable. Try again in a moment.',
+  );
+  await expect(page.getByLabel('Email address')).toHaveValue(email);
+  await expect(submit(page)).toBeEnabled();
+});
+
+test('a previously removed address gets a truthful message, not success', async ({ page }) => {
+  await page.route('**/api/subscribe', (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: '{"error":"Resubscribe required","code":"resubscribe_required"}',
+    }),
+  );
+  await visit(page, '/?sd_popup=0', { endpoint: '/api/subscribe' });
+  await trigger(page).click();
+  await page.getByLabel('Email address').fill(email);
+  await submit(page).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'This address was previously removed from the list. Contact us to rejoin.',
+  );
+  await expect(page.getByRole('heading', { name: 'Join the Inner Circle' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('sd_signup_v1'))).toBeNull();
 });
 
 test('network failures let the reader retry', async ({ page }) => {
@@ -405,7 +461,7 @@ test('a stalled request times out and a retry can succeed', async ({ page }) => 
       return;
     }
     return route.fulfill({
-      status: 201,
+      status: 202,
       contentType: 'application/json; charset=utf-8',
       body: '{"ok":true}',
     });
