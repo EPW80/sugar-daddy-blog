@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <title>Sugar Daddy</title>
+  <defs>
+    <linearGradient id="wine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3b0d18"/>
+      <stop offset=".55" stop-color="#1c070c"/>
+      <stop offset="1" stop-color="#0d0407"/>
+    </linearGradient>
+    <linearGradient id="foil" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#a8752a"/>
+      <stop offset=".5" stop-color="#f0d79b"/>
+      <stop offset="1" stop-color="#a8752a"/>
+    </linearGradient>
+    <pattern id="pinstripe" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path d="M0 6 L6 0" stroke="#ffffff" stroke-opacity=".035" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="url(#wine)"/>
+  <rect width="1200" height="630" fill="url(#pinstripe)"/>
+  <rect x="28" y="28" width="1144" height="574" fill="none" stroke="#c9a227" stroke-opacity=".45"/>
+  <rect x="38" y="38" width="1124" height="554" fill="none" stroke="#c9a227" stroke-opacity=".2"/>
+  <text x="600" y="232" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="78" letter-spacing="10" fill="#f4e7cc">SUGARDADDY</text>
+  <text x="600" y="282" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="78" letter-spacing="10" fill="url(#foil)">.</text>
+  <line x1="360" y1="330" x2="840" y2="330" stroke="#c9a227" stroke-opacity=".55"/>
+  <text x="600" y="372" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="24" letter-spacing="7" fill="#e8c87a">TAKE CARE OF YOURSELF</text>
+  <text x="600" y="470" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="18" letter-spacing="4" fill="#cdbb9d">TRAINING · BLOODWORK · SLEEP · GROOMING</text>
+  <text x="600" y="548" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" letter-spacing="5" fill="#9b8a70">EST. MMXXVI</text>
+</svg>
