@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Sugar Daddy</title>
+  <rect width="64" height="64" rx="10" fill="#2b0a12"/>
+  <rect x="5" y="5" width="54" height="54" rx="7" fill="none" stroke="#c9a227" stroke-opacity=".7"/>
+  <circle cx="32" cy="32" r="21" fill="none" stroke="#c9a227" stroke-opacity=".45"/>
+  <text x="32" y="39" text-anchor="middle" font-family="Georgia, serif" font-size="19" letter-spacing="2" fill="#e8c87a">SD</text>
+</svg>

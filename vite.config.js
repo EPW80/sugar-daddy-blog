@@ -1,5 +1,5 @@
 import { readFile, stat } from 'node:fs/promises';
-import { extname, resolve } from 'node:path';
+import { extname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { defineConfig } from 'vite';
@@ -83,7 +83,109 @@ const issuePages = [
   'articles/training-on-a-busy-week/index.html',
   'articles/questions-before-bloodwork/index.html',
 ];
+const sitePages = {
+  'index.html': '/',
+  'inner-circle/index.html': '/inner-circle/',
+  'editorial-standards/index.html': '/editorial-standards/',
+  'privacy/index.html': '/privacy/',
+  'terms/index.html': '/terms/',
+  'issues/01/index.html': '/issues/01/',
+  'articles/sunday-wind-down/index.html': '/articles/sunday-wind-down/',
+  'articles/training-on-a-busy-week/index.html': '/articles/training-on-a-busy-week/',
+  'articles/questions-before-bloodwork/index.html': '/articles/questions-before-bloodwork/',
+  '404.html': null,
+};
 const placeholderDatabaseId = '00000000-0000-4000-8000-000000000001';
+
+function escapeAttribute(value) {
+  return value.replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+function siteMetadata({ pages, siteUrl, staging, editorialMode }) {
+  let root = process.cwd();
+  return {
+    name: 'sugar-daddy-site-metadata',
+    configResolved(config) {
+      root = config.root;
+    },
+    transformIndexHtml(html, { filename }) {
+      const page = relative(root, filename).replaceAll('\\', '/');
+      const path = sitePages[page];
+      const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? 'Sugar Daddy';
+      const description =
+        html.match(/<meta\b[^>]*name="description"[^>]*content="([^"]*)"/i)?.[1] ?? '';
+      const tags = [];
+      const addMeta = (property, content) => {
+        if (content && !html.includes(`property="${property}"`))
+          tags.push(`<meta property="${property}" content="${escapeAttribute(content)}">`);
+      };
+      const addName = (name, content) => {
+        if (content && !html.includes(`name="${name}"`))
+          tags.push(`<meta name="${name}" content="${escapeAttribute(content)}">`);
+      };
+      const addLink = (rel, href, extra = '') => {
+        if (href && !new RegExp(`<link\\b[^>]*rel="${rel}"`, 'i').test(html))
+          tags.push(`<link rel="${rel}" href="${href}"${extra}>`);
+      };
+
+      addLink('icon', '/favicon.svg', ' type="image/svg+xml"');
+      addName('theme-color', '#2b0a12');
+      if (staging) addName('robots', 'noindex');
+
+      if (path && siteUrl) {
+        addLink('canonical', `${siteUrl}${path}`);
+        addMeta('og:url', `${siteUrl}${path}`);
+        addMeta('og:site_name', 'Sugar Daddy');
+        addMeta('og:title', title);
+        addMeta('og:description', description);
+        addMeta('og:type', 'website');
+        addMeta('og:image', `${siteUrl}/assets/sd-social.png`);
+        addMeta('og:image:alt', 'Sugar Daddy');
+        addMeta('og:image:width', '1200');
+        addMeta('og:image:height', '630');
+        addMeta('og:image:type', 'image/png');
+        addName('twitter:card', 'summary_large_image');
+        addName('twitter:title', title);
+        addName('twitter:description', description);
+        addName('twitter:image', `${siteUrl}/assets/sd-social.png`);
+      } else if (path) {
+        addMeta('og:title', title);
+        addMeta('og:description', description);
+        addMeta('og:type', 'website');
+        addName('twitter:card', 'summary_large_image');
+        addName('twitter:title', title);
+        addName('twitter:description', description);
+      }
+
+      return tags.length ? html.replace(/<\/head>/i, `${tags.join('\n')}\n</head>`) : html;
+    },
+    generateBundle() {
+      if (staging || !siteUrl) {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'robots.txt',
+          source: 'User-agent: *\nDisallow: /\n',
+        });
+        return;
+      }
+      const urls = pages
+        .filter(
+          (page) =>
+            sitePages[page] && (editorialMode === 'published' || !issuePages.includes(page)),
+        )
+        .map((page) => `${siteUrl}${sitePages[page]}`);
+      const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+        .map((url) => `  <url><loc>${url}</loc></url>`)
+        .join('\n')}\n</urlset>\n`;
+      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap });
+      this.emitFile({
+        type: 'asset',
+        fileName: 'robots.txt',
+        source: `User-agent: *\nAllow: /\nSitemap: ${siteUrl}/sitemap.xml\n`,
+      });
+    },
+  };
+}
 
 function signupBuildDefines(cloudflareBuild) {
   const endpoint = process.env.VITE_SIGNUP_ENDPOINT?.trim() ?? '';
@@ -119,9 +221,16 @@ function signupBuildDefines(cloudflareBuild) {
 export default defineConfig(async ({ command, mode }) => {
   const building = command === 'build';
   const cloudflareBuild = process.env.SD_CLOUDFLARE_BUILD === '1';
+  const staging = mode === 'staging';
+  const domain = process.env.SD_PRODUCTION_DOMAIN?.trim() ?? '';
+  const siteUrl = domain
+    ? (/^https?:\/\//i.test(domain) ? domain : `https://${domain}`).replace(/\/+$/, '')
+    : '';
   const editorialMode = building ? (process.env.SD_EDITORIAL_MODE ?? 'hidden') : 'preview';
   if (!['hidden', 'preview', 'published'].includes(editorialMode))
     throw new Error('Set SD_EDITORIAL_MODE to hidden, preview, or published.');
+  if (!staging && building && mode === 'production' && editorialMode === 'published' && !siteUrl)
+    throw new Error('Set SD_PRODUCTION_DOMAIN before building published production output.');
   if (cloudflareBuild && editorialMode === 'preview' && building && mode !== 'staging')
     throw new Error('Use --mode staging for a Cloudflare editorial preview build.');
   const pages = [
@@ -166,6 +275,12 @@ export default defineConfig(async ({ command, mode }) => {
           return html;
         },
       },
+      siteMetadata({
+        pages,
+        siteUrl: staging ? '' : siteUrl,
+        staging,
+        editorialMode,
+      }),
     ],
     environments: {
       client: {

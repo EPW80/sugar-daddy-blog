@@ -80,10 +80,11 @@ administrator access, run `npm test -- --project=chromium` locally and leave Web
 | `src/styles.css` / `src/fonts.css` | Application layout and local font faces |
 | `tokens/` | Source CSS design values and matching token JSON |
 | `assets/` | Original SVG placeholders, packaged by Vite from HTML references |
-| `public/licenses/` | Font copyright notices included in deployments |
+| `public/` | `_headers`, favicon, social image and font licences copied into deployments |
 | `reference/` / `screenshots/` | Original design resources, excluded from production |
 | `tests/` | Full Chromium regression suite and shared WebKit flow checks |
 | `scripts/performance.mjs` | Repeatable mobile benchmark and Chrome traces |
+| `scripts/smoke-routes.mjs` | Route, metadata, health and header checks against a running host |
 
 Stylesheets are linked directly in HTML, so reading and recovery layouts still work
 when the application script fails. Forms start with a disabled fieldset, a POST
@@ -147,7 +148,9 @@ suppression for the current browser.
    consent recording and the provider integration.
 4. Submit a staging request through the signup form to a test inbox. Verify the
    email arrives, follow its link, and confirm the provider marks the address opted in.
-5. After those checks pass, rebuild with the production `VITE_SIGNUP_ENDPOINT`.
+5. After those checks pass, set `SD_PRODUCTION_DOMAIN` and rebuild with the production
+   `VITE_SIGNUP_ENDPOINT`. Run `npm run smoke:routes -- <origin> --cloudflare
+   --signup-enabled --editorial=published` and check the security headers with `curl -I`.
 
 ## Homepage intro
 
@@ -213,8 +216,11 @@ unknown page requests to return `dist/404.html` with HTTP 404 while keeping the 
 URL. Do not rewrite missing assets or API requests to successful HTML responses. Local
 Vite development and preview already provide these recovery semantics. Run
 `npm run smoke:routes -- <base-url>` against local preview or the staging origin.
-It checks both pages, the redirect and query string, the recovery page and stylesheet,
-and missing asset and API routes. The command exits nonzero if a check fails.
+It checks the core pages, privacy and terms, the redirect and query string, the recovery
+page and stylesheet, robots/sitemap presence, and missing asset and API routes. With
+`--cloudflare` it also checks the health endpoint, signup API responses and security
+headers; with `--staging` it requires `noindex` on every public page. The command exits
+nonzero if a check fails.
 
 The section menu links to the five catalog cards. Local development includes the Issue No. 01
 drafts. Builds default to `SD_EDITORIAL_MODE=hidden`, which omits the issue, the three articles,
@@ -223,6 +229,20 @@ and `noindex`. Pass `--editorial=preview` to its route smoke command. A `publish
 requires approved source pages with the draft markers and `noindex` removed. Pass
 `--editorial=published` to smoke-test that artifact.
 
+## Launch metadata and headers
+
+Staging builds (`--mode staging`) add `noindex` to every page and emit a disallowing
+`robots.txt`. Do not reuse the production domain for staging. A published production build
+requires `SD_PRODUCTION_DOMAIN`; without it the build fails rather than emitting incorrect
+canonical URLs. When the domain is set, the build injects canonical, Open Graph, Twitter
+card and favicon metadata, and emits `robots.txt` and `sitemap.xml` from the pages actually
+included in that editorial mode. Preview and local builds omit the sitemap and disallow
+crawling.
+
+`public/_headers` is copied into the deployment. It sets `nosniff`, a strict referrer
+policy, a restrictive permissions policy, frame denial, HSTS and a CSP limited to
+`frame-ancestors`, `base-uri` and `form-action` (no `script-src`, so the inline intro and
+fallback watchdog remain valid). Verify it against the Cloudflare preview with `curl -I`.
 The privacy and terms pages use placeholder `@sugardaddy.example` contact addresses; replace
 them with monitored inboxes and obtain legal approval before launch. `SD_CONTACT_EMAIL` is
 not yet a build variable, so the addresses are currently maintained in the HTML.

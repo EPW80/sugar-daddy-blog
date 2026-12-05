@@ -154,7 +154,7 @@ jobs:
       - name: Smoke-test the staging URL
         if: steps.deploy.outputs.deployed == 'true'
         run: |
-          smoke_args=("$SD_STAGING_URL" --cloudflare --editorial=preview)
+          smoke_args=("$SD_STAGING_URL" --cloudflare --editorial=preview --staging)
           if [[ "$SD_SIGNUP_ENABLED" == true ]]; then
             smoke_args+=(--signup-enabled)
           fi

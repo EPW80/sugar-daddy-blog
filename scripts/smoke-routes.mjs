@@ -4,13 +4,14 @@ async function main() {
   const baseUrl = URL.parse(process.argv[2] ?? '');
   const cloudflare = process.argv.includes('--cloudflare');
   const signupEnabled = process.argv.includes('--signup-enabled');
+  const staging = process.argv.includes('--staging');
   const editorial =
     process.argv.find((argument) => argument.startsWith('--editorial='))?.split('=')[1] ?? 'hidden';
   if (!['hidden', 'preview', 'published'].includes(editorial))
     throw new Error('Use --editorial=hidden, --editorial=preview, or --editorial=published.');
   if (!baseUrl || !['http:', 'https:'].includes(baseUrl.protocol)) {
     throw new Error(
-      'Usage: npm run smoke:routes -- <http(s)://host> [--cloudflare] [--signup-enabled] [--editorial=hidden|preview|published]',
+      'Usage: npm run smoke:routes -- <http(s)://host> [--cloudflare] [--signup-enabled] [--staging] [--editorial=hidden|preview|published]',
     );
   }
 
@@ -43,6 +44,22 @@ async function main() {
   const terms = await expectStatus('/terms/', 200);
   const termsHtml = await terms.text();
   assert.match(termsHtml, /<h1>Terms of use<\/h1>/);
+  const robots = await expectStatus('/robots.txt', 200, 'text/plain');
+  const robotsText = await robots.text();
+  if (robotsText.includes('Sitemap:')) {
+    const sitemap = await expectStatus('/sitemap.xml', 200, 'application/xml');
+    assert.match(await sitemap.text(), /<urlset\b/);
+  }
+  if (staging) {
+    for (const [path, html] of [
+      ['/', homeHtml],
+      ['/inner-circle/', signupHtml],
+      ['/editorial-standards/', standardsHtml],
+      ['/privacy/', privacyHtml],
+      ['/terms/', termsHtml],
+    ])
+      assert.match(html, /<meta\b[^>]*\bnoindex\b/i, `${path} should be noindex on staging`);
+  }
 
   for (const [path, title] of [
     ['/issues/01/', 'Issue No. 01'],
@@ -96,6 +113,11 @@ async function main() {
   }
 
   if (cloudflare) {
+    assert.equal(home.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(home.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+    assert.equal(home.headers.get('x-frame-options'), 'DENY');
+    assert.match(home.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
+    assert.match(home.headers.get('permissions-policy') ?? '', /geolocation=\(\)/);
     const endpoint = '/api/newsletter/subscribe';
     const get = await expectStatus(endpoint, 405, 'application/json');
     assert.equal(get.headers.get('Allow'), 'POST');
