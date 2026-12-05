@@ -175,7 +175,7 @@ State lives in `localStorage` under `sd_signup_v1` as `{ dismissedAt, subscribed
 | Label | Email address | — |
 | Placeholder | you@example.com | — |
 | Button | Request entry → "Sending…" while loading | 16 chars |
-| Footnote | Unsubscribe anytime. | — |
+| Footnote | By requesting entry, you agree to receive the Sunday letter and accept our [Privacy Notice](/privacy/). Unsubscribe anytime. | — |
 | Dismiss | Not now | — |
 | Success eyebrow | ◆ You're on the list | — |
 | Success title | Welcome to the *Inner Circle.* | — |
@@ -314,9 +314,15 @@ These share every token and component above. Only the differences are listed.
 ## 12. Open questions / not yet designed
 
 1. **Photography.** The SVG artwork is placeholder. The brief for real photos: dark, low-key still lifes and portraits in oxblood and brass light (a barbell on a leather bench, a whiskey-colored glass, a straight razor). Keep the inset gold frame on every image.
-2. **Footer.** Not designed. It needs: the five remaining sections, About, Contact, Privacy, Terms, social links, a newsletter link, and **a medical disclaimer** ("Content is for information only and is not medical advice. Talk to your doctor."). The disclaimer is strongly recommended for a health publication.
+2. **Footer.** Implemented baseline: Home, Editorial standards, Inner Circle, Privacy, Terms,
+   Contact and the medical disclaimer. Still open: About, social links, and any legal entity
+   details the privacy notice needs. The privacy and terms pages currently use placeholder
+   `@sugardaddy.example` addresses; replace them with monitored inboxes before launch.
 3. **Mobile menu.** On mobile the header hides Search and Ask Daddy. Decide between a hamburger menu and moving them to the footer.
 4. **Hero pager.** It's static. Is the hero a rotating carousel of 5 cover stories, or a single story? If it rotates, it needs pause controls (WCAG 2.2.2) and must not auto-advance while the modal is open.
-5. **Email service and consent.** Which provider will send the newsletter? Is GDPR or CASL consent wording needed for non-US traffic? Legal should approve the footnote copy.
+5. **Email service and consent.** Mailchimp is implemented with double opt-in, source and
+   consent merge fields, and a rate-limited Worker. Legal still needs to approve the consent
+   wording and the privacy notice for non-US traffic (GDPR/CASL), and the placeholder contact
+   addresses must be replaced.
 6. **Brand-name risk.** "Sugar Daddy" has a strong existing association. Check search and ad-platform policies (Google Ads and Meta may restrict it), app store naming, and trademark availability before launch.
 7. **Articles, section pages and search.** Out of scope for this handoff.

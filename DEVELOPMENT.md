@@ -73,6 +73,7 @@ administrator access, run `npm test -- --project=chromium` locally and leave Web
 | --- | --- |
 | `index.html` / `src/intro.css` | Homepage, intro controller and animation, section catalog, modal and footer |
 | `inner-circle/index.html` | Standalone signup with a persistent skip-link target |
+| `privacy/index.html` / `terms/index.html` | Privacy notice, terms and the non-subscriber contact route |
 | `404.html` | Recovery page built for static hosting |
 | `src/main.js` | Build-time settings, public QA API and analytics adapter |
 | `src/signup-modal.js` | Submission, validation, modal lifecycle and suppression |
@@ -139,11 +140,14 @@ suppression for the current browser.
 ### Live signup launch gate
 
 1. Approve the newsletter provider and the consent copy.
-2. Configure staging with server validation, IP/email rate limits, bot protection,
+2. Replace the placeholder `@sugardaddy.example` addresses in `/privacy/` and
+   `/editorial-standards/` with monitored inboxes, and obtain legal approval for the privacy
+   notice and terms.
+3. Configure staging with server validation, IP/email rate limits, bot protection,
    consent recording and the provider integration.
-3. Submit a staging request through the signup form to a test inbox. Verify the
+4. Submit a staging request through the signup form to a test inbox. Verify the
    email arrives, follow its link, and confirm the provider marks the address opted in.
-4. After those checks pass, rebuild with the production `VITE_SIGNUP_ENDPOINT`.
+5. After those checks pass, rebuild with the production `VITE_SIGNUP_ENDPOINT`.
 
 ## Homepage intro
 
@@ -218,6 +222,10 @@ and their entry links. Export `SD_EDITORIAL_MODE=preview` for a staging build wi
 and `noindex`. Pass `--editorial=preview` to its route smoke command. A `published` build
 requires approved source pages with the draft markers and `noindex` removed. Pass
 `--editorial=published` to smoke-test that artifact.
+
+The privacy and terms pages use placeholder `@sugardaddy.example` contact addresses; replace
+them with monitored inboxes and obtain legal approval before launch. `SD_CONTACT_EMAIL` is
+not yet a build variable, so the addresses are currently maintained in the HTML.
 
 The nine specified Latin font faces are self-hosted from pinned Fontsource packages with
 `font-display: swap`. Both main pages preload Playfair 400 and Barlow 300; Vite rewrites

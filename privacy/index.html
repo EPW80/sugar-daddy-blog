@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy notice — Sugar Daddy</title>
+  <meta name="description" content="How Sugar Daddy collects, uses and protects Inner Circle signup data.">
+  <link rel="stylesheet" href="/src/fonts.css">
+  <link rel="stylesheet" href="/tokens/tokens.css">
+  <link rel="stylesheet" href="/src/styles.css">
+  <link rel="stylesheet" href="/src/editorial.css">
+</head>
+<body class="sd-editorial">
+  <a class="sd-skip" href="#main">Skip to content</a>
+  <header class="sd-editorial__masthead sd-pin">
+    <nav aria-label="Publication">
+      <a href="/" class="sd-editorial__brand">Sugar Daddy</a>
+      <a href="/editorial-standards/">Editorial standards</a>
+      <a href="/inner-circle/">Inner Circle</a>
+    </nav>
+  </header>
+  <main id="main" class="sd-editorial__main" tabindex="-1">
+    <header class="sd-editorial__heading">
+      <h1>Privacy notice</h1>
+      <p class="sd-editorial__dek">How the Inner Circle signup works, what we store, and how to reach us.</p>
+      <p class="sd-editorial__byline">Effective December 2, 2026</p>
+    </header>
+    <!-- Replace the placeholder contact addresses before launch. -->
+    <div class="sd-editorial__body">
+      <h2>Who is responsible</h2>
+      <p>Sugar Daddy Editorial (“we”, “us”) runs this publication and the Inner Circle newsletter. For privacy questions, email <a href="mailto:privacy@sugardaddy.example">privacy@sugardaddy.example</a>.</p>
+
+      <h2>What we collect</h2>
+      <ul>
+        <li>Your email address, so we can send the Sunday letter you asked for.</li>
+        <li>The page and signup source that created the request, so we know which entry point worked.</li>
+        <li>The consent version you accepted, the signup timestamp, and your confirmation status.</li>
+        <li>A keyed, one-way hash of your IP address and email address for abuse and rate limiting. We do not store the raw values in that table, and the rows expire.</li>
+      </ul>
+      <p>We do not ask for your name, phone number, payment details, or health records. Do not send medical information in a newsletter reply.</p>
+
+      <h2>Why we use it</h2>
+      <p>We use your address to deliver the newsletter and manage your subscription. We use the source, consent and confirmation records to honour your choices and to demonstrate consent. We use hashed rate-limit records to keep the signup endpoint available and to prevent abuse. Our lawful bases are your consent for the newsletter and our legitimate interests in operating a secure service.</p>
+
+      <h2>Who processes it</h2>
+      <p>We use Mailchimp (Intuit) as our email service provider. Mailchimp stores the address, subscription status, source and consent fields, and handles the double opt-in confirmation, delivery and unsubscribe link. Mailchimp processes the data under its own terms and privacy commitments. We do not sell your address or share it for third-party advertising.</p>
+
+      <h2>How long we keep it</h2>
+      <p>We keep your newsletter record while you are subscribed and for as long as we need it to honour an unsubscribe or suppression request. Rate-limit rows expire automatically. If you ask us to delete your record, we will remove it unless we must keep a limited suppression record to make sure you are not contacted again.</p>
+
+      <h2>Your choices and rights</h2>
+      <ul>
+        <li>Every letter includes an unsubscribe link. You can leave at any time.</li>
+        <li>You can ask for a copy, correction or deletion of your data, or object to how we use it, by emailing <a href="mailto:privacy@sugardaddy.example">privacy@sugardaddy.example</a>.</li>
+        <li>You can withdraw consent for future newsletters without affecting the lawfulness of earlier processing.</li>
+        <li>You can complain to your local data-protection authority.</li>
+      </ul>
+
+      <h2>Cookies and local storage</h2>
+      <p>We do not set advertising cookies. The site uses <code>localStorage</code> to remember that you dismissed the signup panel and <code>sessionStorage</code> to remember that you saw the intro in this tab. Neither contains your email address. The signup form sends your address directly to our Worker and then to Mailchimp.</p>
+
+      <h2>Security</h2>
+      <p>We validate requests on the server, limit attempts by IP and email, hash rate-limit identifiers with a server-held key, and keep provider credentials out of the browser. No service is perfectly secure; if you believe your data has been exposed, contact us so we can investigate.</p>
+
+      <h2>Children</h2>
+      <p>The publication and newsletter are intended for adults. We do not knowingly collect data from anyone under 18.</p>
+
+      <h2 id="contact">Contact</h2>
+      <p>Privacy: <a href="mailto:privacy@sugardaddy.example">privacy@sugardaddy.example</a><br>Editorial and corrections: <a href="mailto:editorial@sugardaddy.example">editorial@sugardaddy.example</a></p>
+      <p>Content is for information only and is not medical advice. Read our <a href="/editorial-standards/">editorial standards</a> and talk to your doctor.</p>
+
+      <h2>Changes</h2>
+      <p>If we change how the signup works, we will update this notice and, where the change is material, ask for consent again. The effective date at the top shows the current version.</p>
+    </div>
+  </main>
+  <footer class="sd-footer sd-pin">
+    <nav aria-label="Footer">
+      <a href="/">Home</a>
+      <a href="/editorial-standards/">Editorial standards</a>
+      <a href="/inner-circle/">Inner Circle</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="/terms/">Terms</a>
+      <a href="/privacy/#contact">Contact</a>
+    </nav>
+    <p>Content is for information only and is not medical advice. Talk to your doctor.</p>
+  </footer>
+</body>
+</html>

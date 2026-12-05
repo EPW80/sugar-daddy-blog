@@ -692,6 +692,11 @@ body.sd-scroll-lock {
   font-size: var(--sd-text-caption);
   color: var(--sd-color-text-on-dark-subtle);
 }
+.sd-modal__foot a {
+  color: var(--sd-color-champagne-200);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .sd-textbtn {
   background: none;
   border: 0;

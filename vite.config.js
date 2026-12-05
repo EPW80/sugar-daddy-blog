@@ -128,6 +128,8 @@ export default defineConfig(async ({ command, mode }) => {
     'index.html',
     'inner-circle/index.html',
     'editorial-standards/index.html',
+    'privacy/index.html',
+    'terms/index.html',
     '404.html',
   ];
   if (editorialMode !== 'hidden') pages.push(...issuePages);
