@@ -12,3 +12,9 @@ performance-artifacts/
 .cloudflare/
 .dev.vars
 .dev.vars.*
+
+# Never commit local provider credentials or key material.
+ApiKey.txt
+*.key
+*.pem
+*.p12

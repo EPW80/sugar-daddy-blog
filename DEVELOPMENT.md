@@ -28,7 +28,8 @@ files can configure the dev server. Builds default to signup unavailable.
 npx playwright install chromium webkit  # once per environment
 npm run lint                           # Biome lint + format check (no writes)
 npm run format                         # apply Biome formatting and safe lint fixes
-npm run check                          # lint, then fresh build + Chromium suite + WebKit smoke flows
+npm run check:secrets                  # scan tracked files for credential patterns
+npm run check                          # lint, secret scan, Worker tests, Chromium + WebKit suites
 npm test -- --project=chromium          # Chromium only; still builds fresh output
 npm run test:ui                         # interactive runner; also uses a fresh build
 npm run build                          # deployment output in dist/
@@ -85,6 +86,7 @@ administrator access, run `npm test -- --project=chromium` locally and leave Web
 | `tests/` | Full Chromium regression suite and shared WebKit flow checks |
 | `scripts/performance.mjs` | Repeatable mobile benchmark and Chrome traces |
 | `scripts/smoke-routes.mjs` | Route, metadata, health and header checks against a running host |
+| `scripts/check-secrets.mjs` | CI secret-pattern scan over tracked files |
 
 Stylesheets are linked directly in HTML, so reading and recovery layouts still work
 when the application script fails. Forms start with a disabled fieldset, a POST
