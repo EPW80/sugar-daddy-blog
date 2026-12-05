@@ -253,6 +253,12 @@ export default defineConfig(async ({ command, mode }) => {
   }
   return {
     appType: 'mpa',
+    // Keep local credential files out of the dev server's static root.
+    server: {
+      fs: {
+        deny: ['ApiKey.txt', '*.key', '*.pem', '*.p12', '.env', '.env.*'],
+      },
+    },
     define: building ? signupBuildDefines(cloudflareBuild) : undefined,
     plugins: [
       cloudflareBuild ? cloudflare() : recoveryPage(),
