@@ -100,6 +100,8 @@ test('withdrawing a story removes its route and links, and corrections render as
   documents.find(({ _type }) => _type === 'article').corrections = [
     { date: '2026-11-30', note: 'Escaped <script>example</script>.' },
   ];
+  const reviewed = documents.find((doc) => doc.requiresMedicalReview);
+  reviewed.reviewer.reviewedAt = '2026-12-01';
   const manifest = createManifest(documents, 'published');
   assert.ok(!manifest.pages.some(({ path }) => path.includes('training-on-a-busy-week')));
   for (const page of manifest.pages) {
@@ -113,6 +115,7 @@ test('withdrawing a story removes its route and links, and corrections render as
     renderPage(manifest.articles[0], manifest, 'published'),
     /Escaped &lt;script&gt;example/,
   );
+  assert.doesNotMatch(renderEntryLinks('<!-- editorial:sample-story -->', manifest), /all three/);
 });
 
 test('Vite emits the appropriate HTML and metadata for all three modes', async (t) => {

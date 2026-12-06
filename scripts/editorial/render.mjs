@@ -141,7 +141,9 @@ export function renderEntryLinks(html, { currentIssue, sampleIssue }) {
     'sample-issue': sampleIssue && link(sampleIssue, `Read ${sampleIssue.title}`, 'sd-link'),
     'sample-story':
       sampleIssue &&
-      `<p>We put all three in ${escapeHtml(sampleIssue.title)}. Start with ${link(sampleIssue.lead)}. A notebook and a place to put the phone will do.</p>`,
+      (sampleIssue.stories.length === 3 && sampleIssue.lead.slug === 'sunday-wind-down'
+        ? `<p>We put all three in ${escapeHtml(sampleIssue.title)}. Start with ${link(sampleIssue.lead)}. A notebook and a place to put the phone will do.</p>`
+        : `<p>Start with ${link(sampleIssue.lead)} in ${link(sampleIssue)}.</p>`),
   };
   return html.replace(/<!-- editorial:([a-z-]+) -->/g, (_, slot) => {
     if (!slot.startsWith('section-')) return slots[slot] || '';

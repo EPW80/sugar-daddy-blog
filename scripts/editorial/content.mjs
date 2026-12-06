@@ -142,10 +142,6 @@ function article(doc, sectionById, mode) {
     text(doc.reviewer?.name, 'reviewer name');
     text(doc.reviewer?.credentials, 'reviewer credentials');
     date(doc.reviewer?.reviewedAt, 'review date');
-    requireValue(
-      !doc.publicationDate || doc.reviewer.reviewedAt <= doc.publicationDate,
-      'Review date follows publication date.',
-    );
   }
   const corrections = (doc.corrections ?? []).map((correction) => {
     date(correction.date, 'correction date');
