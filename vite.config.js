@@ -3,6 +3,7 @@ import { extname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { defineConfig } from 'vite';
+import { editorialBuild } from './scripts/editorial/vite.mjs';
 
 // Run after Vite's file handlers: missing assets and API requests stay real 404s.
 function recoveryPage() {
@@ -77,22 +78,12 @@ function recoveryPage() {
   };
 }
 
-const issuePages = [
-  'issues/01/index.html',
-  'articles/sunday-wind-down/index.html',
-  'articles/training-on-a-busy-week/index.html',
-  'articles/questions-before-bloodwork/index.html',
-];
 const sitePages = {
   'index.html': '/',
   'inner-circle/index.html': '/inner-circle/',
   'editorial-standards/index.html': '/editorial-standards/',
   'privacy/index.html': '/privacy/',
   'terms/index.html': '/terms/',
-  'issues/01/index.html': '/issues/01/',
-  'articles/sunday-wind-down/index.html': '/articles/sunday-wind-down/',
-  'articles/training-on-a-busy-week/index.html': '/articles/training-on-a-busy-week/',
-  'articles/questions-before-bloodwork/index.html': '/articles/questions-before-bloodwork/',
   '404.html': null,
 };
 const placeholderDatabaseId = '00000000-0000-4000-8000-000000000001';
@@ -110,7 +101,7 @@ function siteMetadata({ pages, siteUrl, staging, editorialMode }) {
     },
     transformIndexHtml(html, { filename }) {
       const page = relative(root, filename).replaceAll('\\', '/');
-      const path = sitePages[page];
+      const path = pages.get(page);
       const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? 'Sugar Daddy';
       const description =
         html.match(/<meta\b[^>]*name="description"[^>]*content="([^"]*)"/i)?.[1] ?? '';
@@ -130,7 +121,7 @@ function siteMetadata({ pages, siteUrl, staging, editorialMode }) {
 
       addLink('icon', '/favicon.svg', ' type="image/svg+xml"');
       addName('theme-color', '#2b0a12');
-      if (staging) addName('robots', 'noindex');
+      if (staging || editorialMode === 'preview') addName('robots', 'noindex');
 
       if (path && siteUrl) {
         addLink('canonical', `${siteUrl}${path}`);
@@ -160,7 +151,7 @@ function siteMetadata({ pages, siteUrl, staging, editorialMode }) {
       return tags.length ? html.replace(/<\/head>/i, `${tags.join('\n')}\n</head>`) : html;
     },
     generateBundle() {
-      if (staging || !siteUrl) {
+      if (staging || editorialMode === 'preview' || !siteUrl) {
         this.emitFile({
           type: 'asset',
           fileName: 'robots.txt',
@@ -168,12 +159,7 @@ function siteMetadata({ pages, siteUrl, staging, editorialMode }) {
         });
         return;
       }
-      const urls = pages
-        .filter(
-          (page) =>
-            sitePages[page] && (editorialMode === 'published' || !issuePages.includes(page)),
-        )
-        .map((page) => `${siteUrl}${sitePages[page]}`);
+      const urls = [...pages.values()].filter(Boolean).map((path) => `${siteUrl}${path}`);
       const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
         .map((url) => `  <url><loc>${url}</loc></url>`)
         .join('\n')}\n</urlset>\n`;
@@ -218,7 +204,7 @@ function signupBuildDefines(cloudflareBuild) {
   };
 }
 
-export default defineConfig(async ({ command, mode }) => {
+export default defineConfig(async ({ command, mode, isPreview }) => {
   const building = command === 'build';
   const cloudflareBuild = process.env.SD_CLOUDFLARE_BUILD === '1';
   const staging = mode === 'staging';
@@ -226,61 +212,51 @@ export default defineConfig(async ({ command, mode }) => {
   const siteUrl = domain
     ? (/^https?:\/\//i.test(domain) ? domain : `https://${domain}`).replace(/\/+$/, '')
     : '';
-  const editorialMode = building ? (process.env.SD_EDITORIAL_MODE ?? 'hidden') : 'preview';
+  const serving = command === 'serve' && !isPreview;
+  const editorialMode = building
+    ? (process.env.SD_EDITORIAL_MODE ?? 'hidden')
+    : serving
+      ? 'preview'
+      : 'hidden';
   if (!['hidden', 'preview', 'published'].includes(editorialMode))
     throw new Error('Set SD_EDITORIAL_MODE to hidden, preview, or published.');
-  if (!staging && building && mode === 'production' && editorialMode === 'published' && !siteUrl)
+  if (building && mode === 'production' && editorialMode === 'published' && !siteUrl)
     throw new Error('Set SD_PRODUCTION_DOMAIN before building published production output.');
-  if (cloudflareBuild && editorialMode === 'preview' && building && mode !== 'staging')
-    throw new Error('Use --mode staging for a Cloudflare editorial preview build.');
-  const pages = [
-    'index.html',
-    'inner-circle/index.html',
-    'editorial-standards/index.html',
-    'privacy/index.html',
-    'terms/index.html',
-    '404.html',
-  ];
-  if (editorialMode !== 'hidden') pages.push(...issuePages);
-  if (editorialMode === 'published') {
-    for (const page of issuePages) {
-      const html = await readFile(new URL(page, import.meta.url), 'utf8');
-      if (/\bdata-editorial-draft\b|<meta\b[^>]*\bnoindex\b/i.test(html))
-        throw new Error(
-          `Approve and update ${page} before building with SD_EDITORIAL_MODE=published.`,
-        );
-    }
-  }
+  const source = serving ? 'fixture' : (process.env.SD_EDITORIAL_SOURCE ?? 'sanity');
+  if (!['fixture', 'sanity'].includes(source))
+    throw new Error('Set SD_EDITORIAL_SOURCE to fixture or sanity.');
+  if (
+    building &&
+    editorialMode === 'preview' &&
+    (cloudflareBuild || source === 'sanity') &&
+    !staging
+  )
+    throw new Error('Use --mode staging for an editorial preview build.');
+  const root = fileURLToPath(new URL('.', import.meta.url));
+  const editorial = await editorialBuild({ root, building, serving, mode: editorialMode, source });
+  const pages = new Map(Object.entries(sitePages));
+  for (const [file, { path }] of editorial.entries) pages.set(file, path);
   return {
     appType: 'mpa',
     // Keep local credential files out of the dev server's static root.
     server: {
       fs: {
-        deny: ['ApiKey.txt', '*.key', '*.pem', '*.p12', '.env', '.env.*'],
+        deny: [
+          'ApiKey.txt',
+          '*.key',
+          '*.pem',
+          '*.p12',
+          '.env',
+          '.env.*',
+          '**/.editorial-build/**',
+          '**/studio/**',
+        ],
       },
     },
     define: building ? signupBuildDefines(cloudflareBuild) : undefined,
     plugins: [
       cloudflareBuild ? cloudflare() : recoveryPage(),
-      {
-        name: 'sugar-daddy-editorial',
-        transformIndexHtml(html, { filename }) {
-          if (editorialMode === 'hidden')
-            return html.replace(
-              /^[\t ]*<!-- issue-01:start -->[\s\S]*?<!-- issue-01:end -->\r?\n/gm,
-              '',
-            );
-          if (
-            editorialMode === 'preview' &&
-            issuePages.some((page) => filename.endsWith(`/${page}`)) &&
-            !/<meta\b[^>]*\bnoindex\b/i.test(html)
-          )
-            return [
-              { tag: 'meta', attrs: { name: 'robots', content: 'noindex' }, injectTo: 'head' },
-            ];
-          return html;
-        },
-      },
+      editorial.plugin,
       siteMetadata({
         pages,
         siteUrl: staging ? '' : siteUrl,
@@ -292,7 +268,7 @@ export default defineConfig(async ({ command, mode }) => {
       client: {
         build: {
           rolldownOptions: {
-            input: pages.map((page) => fileURLToPath(new URL(page, import.meta.url))),
+            input: [...pages.keys()].map((page) => resolve(root, page)),
           },
         },
       },

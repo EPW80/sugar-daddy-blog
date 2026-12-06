@@ -234,12 +234,51 @@ page and stylesheet, robots/sitemap presence, and missing asset and API routes. 
 headers; with `--staging` it requires `noindex` on every public page. The command exits
 nonzero if a check fails.
 
-The section menu links to the five catalog cards. Local development includes the Issue No. 01
-drafts. Builds default to `SD_EDITORIAL_MODE=hidden`, which omits the issue, the three articles,
-and their entry links. Export `SD_EDITORIAL_MODE=preview` for a staging build with draft notices
-and `noindex`. Pass `--editorial=preview` to its route smoke command. A `published` build
-requires approved source pages with the draft markers and `noindex` removed. Pass
-`--editorial=published` to smoke-test that artifact.
+The section menu links to the five catalog cards. Local development uses a synthetic Sanity
+fixture. Builds default to `SD_EDITORIAL_MODE=hidden`, which skips Sanity and omits editorial
+routes and entry links. Set `SD_EDITORIAL_SOURCE=fixture` explicitly for an offline preview or
+a fixture-backed published build. Deployments that include editorial content use
+`SD_EDITORIAL_SOURCE=sanity` and a private build-time dataset.
+
+## Editorial content and Sanity Studio
+
+Install and build the Studio separately:
+
+```sh
+npm ci --prefix studio
+npm run check --prefix studio
+npm run dev --prefix studio
+```
+
+The [hosted Sugar Daddy Studio](https://sugar-daddy-editorial.sanity.studio/) uses the
+project's `editorial` dataset. Set
+`SANITY_STUDIO_PROJECT_ID` and `SANITY_STUDIO_DATASET` for another project or for a scratch
+dataset. Authenticate with a project member account. Studio configuration contains only the public
+project and dataset identifiers. The site's build client and write credentials live outside Studio.
+
+Run `npm run editorial:import` to extract and validate the pinned source without contacting Sanity.
+Check the nine document IDs, the lead story, story order and review flags before loading content.
+Set `SANITY_PROJECT_ID`, `SANITY_DATASET` and a temporary `SANITY_WRITE_TOKEN` for a **private**
+scratch dataset, then run `npm run editorial:import -- --apply`. Re-run it and expect nine existing
+documents. A clone needs the pinned source commit in its Git history. Use `--output` with a new
+private filename to inspect the converted document bodies if needed. Repeat for the intended
+editorial dataset once the import is approved. The importer preserves existing editor changes and
+refuses identities owned by another import. Revoke the write credential when finished.
+
+Set `SD_EDITORIAL_MODE=preview` and select the staging build mode for real drafts. The build uses
+the Sanity drafts perspective and validates the rendered route inventory. Set
+`SD_EDITORIAL_MODE=published` and `SD_PRODUCTION_DOMAIN` for a production artifact. The published
+build ignores draft edits and validates required fields before generation. Keep a private editorial
+dataset throughout the release lifecycle. Install separate read credentials for staging and production.
+
+Editors publish section records first, then reviewed articles, then the issue. Add the publication
+date, sources and approved byline. If the article contains medical guidance, record the qualified
+reviewer's name, credentials and date, and confirm approval covers the article revision being issued.
+Use a dated correction entry when the substance changes. Rebuild and deploy after each approved
+publish, correction or withdrawal. To withdraw a required issue story, publish the revised issue
+with a valid lead and story list before unpublishing the article. Verify the old URL and incoming
+links are gone after deploying. To roll back, redeploy a known approved Worker version and verify
+its routes. Choose a version that respects any withdrawals already in force.
 
 ## Launch metadata and headers
 
@@ -292,7 +331,7 @@ produces a Worker and static assets under `.cloudflare/output/v1/`.
 Verify the deployment artifact locally with signup disabled:
 
 ```sh
-SD_EDITORIAL_MODE=preview npm run cloudflare:build -- --mode staging
+SD_EDITORIAL_SOURCE=fixture SD_EDITORIAL_MODE=preview npm run cloudflare:build -- --mode staging
 npm run cloudflare:preview -- --mode staging --port 4182 --strictPort
 npm run smoke:routes -- http://127.0.0.1:4182 --cloudflare --editorial=preview
 npm run test:newsletter
@@ -312,7 +351,17 @@ Set `CLOUDFLARE_ACCOUNT_ID`, `SD_D1_DATABASE_ID`, and `SD_STAGING_URL` as enviro
 variables and store the Cloudflare deployment token as the environment secret
 `CLOUDFLARE_API_TOKEN`.
 
-The pipeline always builds the editorial preview. To enable staging signup, set
+The pipeline builds hidden editorial mode until CMS preview is configured. Enable Cloudflare
+Access at the staging Worker level, including static assets and the `workers.dev` deployment
+URL. Configure editor access and a CI Service Auth policy. Add
+`CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` as staging environment secrets.
+Set the staging variable `SD_STAGING_ACCESS_ENABLED=true` for authenticated smoke tests.
+Once the preflight proves anonymous access is blocked, set `SANITY_PROJECT_ID` and
+`SANITY_DATASET` as staging variables, store `SANITY_READ_TOKEN` in the staging environment,
+and set `SD_STAGING_EDITORIAL_MODE=preview`. Runs record the manifest digest and revision count.
+The manifest is kept in the runner workspace and omitted from the public build logs.
+
+To enable staging signup, set
 `SD_MAILCHIMP_SERVER` and `SD_MAILCHIMP_AUDIENCE_ID` as staging environment variables
 and `MAILCHIMP_API_KEY` and `SIGNUP_LIMIT_KEY` as staging environment secrets. Set
 `SD_SIGNUP_ENABLED=true`, then run the CI workflow on `main` or push to `main`.
@@ -337,24 +386,32 @@ Apply D1 migrations separately before deploying a change that depends on them.
    (data center prefix), `SD_MAILCHIMP_AUDIENCE_ID`, and `SD_SIGNUP_ENABLED=true`.
    Set `SD_PRODUCTION_DOMAIN` only for production. Build with
    `SD_EDITORIAL_MODE=preview VITE_SIGNUP_ENDPOINT=/api/newsletter/subscribe npm run cloudflare:build -- --mode staging`.
-   For production use `--mode production` and the approved `SD_EDITORIAL_MODE`. Build and deploy each mode
-   together because they share a local output directory.
+   For production, set `SD_EDITORIAL_MODE=published` with the production Sanity read credential and
+   export `SD_EDITORIAL_RELEASE_FILE` pointing to a private location outside the Worker assets.
+   Build once with `npm run cloudflare:build -- --mode production`. Keep the Git SHA and Sanity
+   document revisions from the manifest as the release record. Serve that production artifact on
+   loopback with `npm run cloudflare:preview -- --mode production --port 4182 --strictPort` and
+   run `npm run smoke:routes -- http://127.0.0.1:4182 --editorial=published`. Confirm the approved
+   revisions, canonicals, sitemap and absence of drafts. Record its checksum inventory with
+   `find .cloudflare/output/v1 -type f -print0 | sort -z | xargs -0 sha256sum > "$SD_EDITORIAL_RELEASE_FILE.sha256"`.
+   Verify it with `sha256sum --check "$SD_EDITORIAL_RELEASE_FILE.sha256"` immediately before deploying.
+   Keep the same output directory for deploy.
+   Build and deploy each mode together because both modes share the output directory.
 4. Provide `MAILCHIMP_API_KEY` and a randomly generated `SIGNUP_LIMIT_KEY` as Worker
    secrets. Deploy the matching prebuilt version with
    `npx cf deploy --prebuilt --mode staging --secrets-file /absolute/path/to/secrets.env`.
    Use a separate gitignored or external secrets file for each environment. Leave the
    production custom domain unattached until staging passes and the issue is approved.
-5. Run `npm run smoke:routes -- <staging-origin> --cloudflare --signup-enabled --editorial=preview`.
+5. Run `npm run smoke:routes -- <staging-origin> --cloudflare --signup-enabled --editorial=preview --staging --access` with the Access credentials.
    Test one fresh inbox through the homepage popup and another through the standalone
    form. Verify confirmation, the pending-to-subscribed transition, welcome delivery,
    issue links, first-source attribution across a duplicate, and unsubscribe.
-6. After issue approval, replace the draft notices with actual publication dates,
-   add the qualified reviewer's credentials and review date wherever needed, and
-   remove the issue and article `data-editorial-draft` markers and `noindex` tags before
-   building with `SD_EDITORIAL_MODE=published`. Verify the approved byline and editor
-   bio. Add the final domain to links in the welcome email and confirm its sender and
-   reply address. Repeat the route smoke on the production origin before scheduling
-   the first Sunday letter.
+6. After editorial and legal approval, confirm the published revisions match the reviewed release.
+   Verify the approved byline and editor bio. Add the final domain to the welcome email links and
+   confirm its sender and reply address. Deploy the smoke-tested production build with
+   `npx cf deploy --prebuilt --mode production` and the production Worker secrets. Repeat
+   `npm run smoke:routes -- <production-origin> --cloudflare --signup-enabled --editorial=published`
+   before scheduling the first Sunday letter. Include `--signup-enabled` only when live signup is enabled.
 
 To disable live signup, rebuild and deploy with `SD_SIGNUP_ENABLED=false`,
 `VITE_SIGNUP_ENDPOINT=`, and `VITE_SIGNUP_DEMO=false`. Use the current editorial mode

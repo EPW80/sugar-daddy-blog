@@ -24,7 +24,12 @@ export default defineConfig({
   ],
   webServer: {
     command: `npm run build -- --outDir ${testSite} && npm run preview -- --outDir ${testSite} --port 4173 --strictPort`,
-    env: { VITE_SIGNUP_ENDPOINT: '', VITE_SIGNUP_DEMO: 'false', SD_EDITORIAL_MODE: 'preview' },
+    env: {
+      VITE_SIGNUP_ENDPOINT: '',
+      VITE_SIGNUP_DEMO: 'false',
+      SD_EDITORIAL_MODE: 'preview',
+      SD_EDITORIAL_SOURCE: 'fixture',
+    },
     wait: { stdout: /Local:\s+http:\/\/127\.0\.0\.1:4173\// },
   },
 });

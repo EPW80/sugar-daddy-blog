@@ -18,3 +18,8 @@ ApiKey.txt
 *.key
 *.pem
 *.p12
+
+.editorial-build/
+*.tsbuildinfo
+
+.sanity/

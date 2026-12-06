@@ -1,0 +1,153 @@
+import { escapeHtml, safeLink } from './content.mjs';
+
+const newsletter = '<a class="sd-link" href="/inner-circle/">Get the Sunday letter</a>';
+
+function link(record, label = record.title, css = '') {
+  return `<a${css ? ` class="${css}"` : ''} href="${record.path}">${escapeHtml(label)}</a>`;
+}
+
+function notes(title, id, html) {
+  return `<section class="sd-editorial__notes" aria-labelledby="${id}">
+    <h2 id="${id}">${title}</h2>
+    ${html}
+  </section>`;
+}
+
+function publication(record, mode) {
+  if (mode === 'preview' && record.draft) {
+    return '<p class="sd-editorial__byline" data-editorial-draft>Editorial draft</p>';
+  }
+  if (!record.publicationDate) return '';
+  return `<p class="sd-editorial__byline">Published <time datetime="${record.publicationDate}">${record.publicationDate}</time></p>`;
+}
+
+function renderArticle(record, manifest, issue, mode) {
+  const related = (record.related ?? [])
+    .map(({ _ref }) => manifest.articleById.get(_ref))
+    .filter(Boolean);
+  const sources = record.sources
+    .map(
+      ({ url, label }) =>
+        `<li><a href="${escapeHtml(safeLink(url, true))}">${escapeHtml(label)}</a></li>`,
+    )
+    .join('\n');
+  const reviewer = record.reviewer
+    ? `<p class="sd-editorial__byline">Reviewed by ${escapeHtml(record.reviewer.name)}, ${escapeHtml(record.reviewer.credentials)} on <time datetime="${record.reviewer.reviewedAt}">${record.reviewer.reviewedAt}</time></p>`
+    : '';
+  const corrections = record.corrections
+    .map(
+      ({ date, note }) => `<li><time datetime="${date}">${date}</time> · ${escapeHtml(note)}</li>`,
+    )
+    .join('\n');
+  const byline = escapeHtml(record.byline);
+  return `<article>
+    <header class="sd-editorial__heading">
+      <p class="sd-editorial__label">${escapeHtml(record.section.title)}${issue ? ` · ${link(issue)}` : ''}</p>
+      <h1>${escapeHtml(record.title)}</h1>
+      <p class="sd-editorial__dek">${escapeHtml(record.dek)}</p>
+      <p class="sd-editorial__byline">By ${record.byline === 'Sugar Daddy Editorial' ? `<a href="/editorial-standards/#editors">${byline}</a>` : byline}</p>
+      ${publication(record, mode)}
+      ${reviewer}
+    </header>
+    <div class="sd-editorial__body">${record.bodyHtml}</div>
+    ${notes('Sources', 'sources', `<ul>${sources}</ul>`)}
+    ${corrections ? notes('Corrections', 'corrections', `<ul>${corrections}</ul>`) : ''}
+  </article>
+  ${related.length ? notes('Read next', 'related', `<ul>${related.map((other) => `<li>${link(other)}</li>`).join('')}</ul>${newsletter}`) : newsletter}`;
+}
+
+function renderIssue(issue, mode) {
+  const stories = issue.stories
+    .map(({ article, teaser }) => {
+      const cover = article === issue.lead;
+      return `<li><a href="${article.path}" class="sd-issue__story">
+      <img src="/assets/${article.section.image}" alt="" width="400" height="500"${cover ? '' : ' loading="lazy"'}>
+      <div>
+        <p class="sd-editorial__label">${escapeHtml(article.section.title)}${cover ? ' · Cover story' : ''}</p>
+        <h2>${escapeHtml(article.title)}</h2>
+        <p>${escapeHtml(teaser)}</p>
+      </div>
+    </a></li>`;
+    })
+    .join('\n');
+  return `<header class="sd-editorial__heading">
+    <h1>${escapeHtml(issue.title)}</h1>
+    <p class="sd-editorial__dek">${escapeHtml(issue.dek)}</p>
+    ${publication(issue, mode)}
+  </header>
+  <ul class="sd-issue__stories">${stories}</ul>
+  <p>${newsletter}</p>`;
+}
+
+export function renderPage(record, manifest, mode) {
+  const article = record._type === 'article';
+  const issue = article
+    ? manifest.issues.find(({ stories }) => stories.some((story) => story.article === record))
+    : record;
+  const title = escapeHtml(`${record.title} — Sugar Daddy`);
+  const description = escapeHtml(record.seo?.description || record.dek);
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title}</title>
+  <meta name="description" content="${description}">
+  <meta property="og:title" content="${record.seo?.ogTitle ? escapeHtml(record.seo.ogTitle) : title}">
+  <meta property="og:description" content="${record.seo?.ogDescription ? escapeHtml(record.seo.ogDescription) : description}">
+  <meta property="og:type" content="${article ? 'article' : 'website'}">
+  ${mode === 'preview' ? '<meta name="robots" content="noindex">' : ''}
+  <link rel="stylesheet" href="/src/fonts.css">
+  <link rel="stylesheet" href="/tokens/tokens.css">
+  <link rel="stylesheet" href="/src/styles.css">
+  <link rel="stylesheet" href="/src/editorial.css">
+</head>
+<body class="sd-editorial">
+  <a class="sd-skip" href="#main">Skip to content</a>
+  <header class="sd-editorial__masthead sd-pin">
+    <nav aria-label="Publication">
+      <a href="/" class="sd-editorial__brand">Sugar Daddy</a>
+      ${issue ? link(issue) : ''}
+      <a href="/inner-circle/">Inner Circle</a>
+    </nav>
+  </header>
+  <main id="main" class="sd-editorial__main" tabindex="-1">
+    ${article ? renderArticle(record, manifest, issue, mode) : renderIssue(record, mode)}
+  </main>
+  <footer class="sd-footer sd-pin">
+    <nav aria-label="Footer">
+      <a href="/">Home</a>
+      <a href="/editorial-standards/">Editorial standards and corrections</a>
+      <a href="/inner-circle/">Inner Circle newsletter</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="/terms/">Terms</a>
+      <a href="/privacy/#contact">Contact</a>
+    </nav>
+    <p>Content is for information only and is not medical advice. Talk to your doctor.</p>
+  </footer>
+</body>
+</html>`;
+}
+
+export function renderEntryLinks(html, { currentIssue, sampleIssue }) {
+  const sections = new Map();
+  for (const { article } of currentIssue?.stories ?? []) {
+    if (!sections.has(article.section.slug)) sections.set(article.section.slug, article);
+  }
+  const slots = {
+    'hero-issue':
+      currentIssue && link(currentIssue, `Read ${currentIssue.title}`, 'sd-btn sd-btn--ghost'),
+    'masthead-issue': currentIssue && link(currentIssue),
+    'sample-issue': sampleIssue && link(sampleIssue, `Read ${sampleIssue.title}`, 'sd-link'),
+    'sample-story':
+      sampleIssue &&
+      `<p>We put all three in ${escapeHtml(sampleIssue.title)}. Start with ${link(sampleIssue.lead)}. A notebook and a place to put the phone will do.</p>`,
+  };
+  return html.replace(/<!-- editorial:([a-z-]+) -->/g, (_, slot) => {
+    if (!slot.startsWith('section-')) return slots[slot] || '';
+    const article = sections.get(slot.slice('section-'.length));
+    return article
+      ? link(article, article.section.link ?? article.title, 'sd-card__story sd-link')
+      : '<span class="sd-card__availability">Articles coming soon</span>';
+  });
+}

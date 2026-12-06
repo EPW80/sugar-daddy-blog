@@ -347,3 +347,24 @@ test('Issue No. 01 is readable at 320px and connects articles to the sample lett
   await expect(page.getByRole('heading', { name: 'A sample Sunday letter' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
+
+test.describe('static editorial browsing', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('the issue and article work without a Sanity request', async ({ page }) => {
+    const external = [];
+    page.on('request', (request) => {
+      const { hostname } = new URL(request.url());
+      if (hostname.endsWith('.sanity.io')) external.push(request.url());
+    });
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Read Issue No. 01', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Issue No. 01', exact: true })).toBeVisible();
+    await page.getByRole('link', { name: /The Sunday wind-down/ }).click();
+    await expect(
+      page.getByRole('heading', { name: 'The Sunday wind-down', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sources' })).toBeVisible();
+    expect(external).toEqual([]);
+  });
+});

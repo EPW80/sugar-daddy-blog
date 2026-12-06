@@ -12,7 +12,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "playwright test",
     "test:ui": "playwright test --ui",
-    "check": "biome check . && npm run check:secrets && npm run test:newsletter && npm test",
+    "check": "biome check . && npm run check:secrets && npm run test:editorial && npm run test:newsletter && npm test",
     "check:secrets": "node scripts/check-secrets.mjs",
     "smoke:routes": "node scripts/smoke-routes.mjs",
     "perf": "node scripts/performance.mjs",
@@ -21,7 +21,10 @@
     "format": "biome check --write .",
     "test:newsletter": "node --test scripts/newsletter.test.mjs",
     "cloudflare:build": "SD_CLOUDFLARE_BUILD=1 cf build",
-    "cloudflare:preview": "SD_CLOUDFLARE_BUILD=1 vite preview --host 127.0.0.1"
+    "cloudflare:preview": "SD_CLOUDFLARE_BUILD=1 vite preview --host 127.0.0.1",
+    "test:editorial": "node --test scripts/editorial/editorial.test.mjs",
+    "editorial:import": "node scripts/editorial/import.mjs",
+    "perf:editorial": "node scripts/performance.mjs --editorial"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
@@ -30,8 +33,10 @@
     "@fontsource/barlow-condensed": "5.3.0",
     "@fontsource/playfair-display": "5.3.0",
     "@playwright/test": "1.65.1",
+    "@sanity/client": "8.18.0",
     "cf": "1.0.0-rc.2",
     "miniflare": "5.20261119.0-beta",
+    "parse5": "8.1.1",
     "vite": "8.3.8"
   }
 }

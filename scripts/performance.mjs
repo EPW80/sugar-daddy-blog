@@ -6,7 +6,13 @@ import { build, preview } from 'vite';
 // An isolated, configured build measures readiness without enabling demo or altering dist/.
 process.env.VITE_SIGNUP_ENDPOINT = '/api/newsletter/subscribe';
 process.env.VITE_SIGNUP_DEMO = 'false';
-const artifacts = resolve('performance-artifacts');
+const editorial = process.argv.includes('--editorial');
+process.env.SD_EDITORIAL_MODE = editorial ? 'published' : 'hidden';
+if (editorial) {
+  process.env.SD_EDITORIAL_SOURCE = 'fixture';
+  process.env.SD_PRODUCTION_DOMAIN = 'editorial-fixture.example';
+}
+const artifacts = resolve('performance-artifacts', editorial ? 'editorial' : '.');
 const outDir = resolve(artifacts, 'site');
 await mkdir(artifacts, { recursive: true });
 await build({ build: { outDir } });
@@ -34,6 +40,7 @@ try {
   for (const [name, path, skipMethod] of [
     ['home', '/?sd_intro=0'],
     ['signup', '/inner-circle/'],
+    ...(editorial ? [['article', '/articles/sunday-wind-down/']] : []),
     ['intro', '/'],
     ['intro-tap', '/', 'tap'],
     ['intro-escape', '/', 'escape'],

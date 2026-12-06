@@ -1,4 +1,22 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { parse, parseFragment } from 'parse5';
+import { assertProtected, stagingAccess } from './editorial/access.mjs';
+
+const originalPages = [
+  { path: '/issues/01/', title: 'Issue No. 01' },
+  { path: '/articles/sunday-wind-down/', title: 'The Sunday wind-down' },
+  { path: '/articles/training-on-a-busy-week/', title: 'Training on a busy week' },
+  { path: '/articles/questions-before-bloodwork/', title: 'What to ask before bloodwork' },
+];
+
+function editorialLinks(node) {
+  const href = node.tagName === 'a' && node.attrs.find(({ name }) => name === 'href')?.value;
+  return [
+    ...(href && /^\/(issues|articles)\//.test(href) ? [href] : []),
+    ...(node.childNodes ?? []).flatMap(editorialLinks),
+  ];
+}
 
 async function main() {
   const baseUrl = URL.parse(process.argv[2] ?? '');
@@ -11,13 +29,25 @@ async function main() {
     throw new Error('Use --editorial=hidden, --editorial=preview, or --editorial=published.');
   if (!baseUrl || !['http:', 'https:'].includes(baseUrl.protocol)) {
     throw new Error(
-      'Usage: npm run smoke:routes -- <http(s)://host> [--cloudflare] [--signup-enabled] [--staging] [--editorial=hidden|preview|published]',
+      'Usage: npm run smoke:routes -- <http(s)://host> [--cloudflare] [--signup-enabled] [--staging] [--access] [--editorial=hidden|preview|published]',
     );
   }
 
-  function request(path, accept = 'text/html') {
-    return fetch(new URL(path, baseUrl), {
-      headers: { Accept: accept },
+  const release = process.env.SD_EDITORIAL_RELEASE_FILE
+    ? JSON.parse(await readFile(process.env.SD_EDITORIAL_RELEASE_FILE, 'utf8'))
+    : undefined;
+  if (release) assert.equal(release.mode, editorial, 'Smoke mode must match the release manifest.');
+  const editorialPages = release?.pages ?? (editorial === 'hidden' ? [] : originalPages);
+  const access = process.argv.includes('--access');
+  const accessHeaders = access ? stagingAccess(baseUrl) : {};
+  if (access) await assertProtected(baseUrl, ['/', ...editorialPages.map(({ path }) => path)]);
+
+  function request(path, accept = 'text/html', options = {}) {
+    const url = new URL(path, baseUrl);
+    assert.equal(url.origin, baseUrl.origin, 'Smoke requests must stay on the tested origin.');
+    return fetch(url, {
+      ...options,
+      headers: { ...accessHeaders, Accept: accept, ...options.headers },
       redirect: 'manual',
       signal: AbortSignal.timeout(10000),
     });
@@ -46,9 +76,15 @@ async function main() {
   assert.match(termsHtml, /<h1>Terms of use<\/h1>/);
   const robots = await expectStatus('/robots.txt', 200, 'text/plain');
   const robotsText = await robots.text();
+  let sitemapText;
   if (robotsText.includes('Sitemap:')) {
     const sitemap = await expectStatus('/sitemap.xml', 200, 'application/xml');
-    assert.match(await sitemap.text(), /<urlset\b/);
+    sitemapText = await sitemap.text();
+    assert.match(sitemapText, /<urlset\b/);
+  }
+  if (staging || editorial === 'preview') {
+    assert.match(robotsText, /^Disallow: \/$/m);
+    await (await expectStatus('/sitemap.xml', 404, 'application/xml')).body?.cancel();
   }
   if (staging) {
     for (const [path, html] of [
@@ -61,25 +97,39 @@ async function main() {
       assert.match(html, /<meta\b[^>]*\bnoindex\b/i, `${path} should be noindex on staging`);
   }
 
-  for (const [path, title] of [
-    ['/issues/01/', 'Issue No. 01'],
-    ['/articles/sunday-wind-down/', 'The Sunday wind-down'],
-    ['/articles/training-on-a-busy-week/', 'Training on a busy week'],
-    ['/articles/questions-before-bloodwork/', 'What to ask before bloodwork'],
-  ]) {
-    const page = await expectStatus(path, editorial === 'hidden' ? 404 : 200);
+  const allowed = new Set(editorialPages.map(({ path }) => path));
+  const entryPages = [homeHtml, signupHtml, standardsHtml];
+  const editorialHtml = [];
+  for (const { path, title } of editorialPages) {
+    assert.match(path, /^\/(issues|articles)\/[a-z0-9-]+\/$/);
+    const page = await expectStatus(path, 200);
     const html = await page.text();
-    if (editorial === 'hidden') assert.match(html, /class="sd-not-found\b/, path);
-    else {
-      assert.ok(html.includes(`<h1>${title}</h1>`), `${path} heading is missing`);
-      const noindex = /<meta\b[^>]*\bnoindex\b/i.test(html);
-      assert.equal(noindex, editorial === 'preview', `${path} robots status`);
+    const heading = /<h1>([^<]*)<\/h1>/.exec(html)?.[1];
+    assert.ok(heading, `${path} heading is missing`);
+    const rawHeading = parseFragment(heading).childNodes[0]?.value;
+    assert.equal(rawHeading, title, `${path} heading`);
+    assert.equal(/<meta\b[^>]*\bnoindex\b/i.test(html), staging || editorial === 'preview', path);
+    if (editorial === 'published' && !staging) {
+      assert.match(html, /rel="canonical"/);
+      assert.ok(sitemapText?.includes(`${path}</loc>`), `${path} missing from sitemap`);
+    }
+    editorialHtml.push(html);
+  }
+  for (const { path } of originalPages.filter(({ path }) => !allowed.has(path))) {
+    // Verify that omitted legacy routes still return the recovery page.
+    const page = await expectStatus(path, 404);
+    assert.match(await page.text(), /class="sd-not-found\b/, path);
+    assert.ok(!sitemapText?.includes(`${path}</loc>`), `${path} must be omitted from sitemap`);
+  }
+  for (const html of [...entryPages, ...editorialHtml]) {
+    for (const href of editorialLinks(parse(html))) {
+      const path = new URL(href, baseUrl).pathname;
+      assert.ok(allowed.has(path), `Editorial link points outside the released routes: ${path}`);
     }
   }
-  for (const html of [homeHtml, signupHtml, standardsHtml]) {
-    assert.equal(/href="\/issues\/01\//.test(html), editorial !== 'hidden');
-    if (editorial === 'hidden') assert.doesNotMatch(html, /href="\/articles\//);
-  }
+  const issues = editorialPages.filter(({ path }) => path.startsWith('/issues/'));
+  if (issues.length)
+    assert.ok(editorialLinks(parse(homeHtml)).some((href) => href.startsWith('/issues/')));
 
   const redirect = await request('/inner-circle?from=review');
   const location = redirect.headers.get('location');
@@ -128,12 +178,10 @@ async function main() {
     const get = await expectStatus(endpoint, 405, 'application/json');
     assert.equal(get.headers.get('Allow'), 'POST');
     await get.body?.cancel();
-    const invalid = await fetch(new URL(endpoint, baseUrl), {
+    const invalid = await request(endpoint, 'application/json', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{}',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(10000),
     });
     assert.equal(invalid.status, signupEnabled ? 422 : 503);
     assert.match(invalid.headers.get('content-type') ?? '', /^application\/json\b/i);
