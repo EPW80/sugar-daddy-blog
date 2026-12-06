@@ -142,6 +142,16 @@
 }
 
 @media (max-width: 420px) {
+  /* Reserve both rows before the headline and navigation fonts load. */
+  .sd-editorial__masthead nav:has(> a:nth-child(3)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .sd-editorial__masthead nav:has(> a:nth-child(3)) .sd-editorial__brand {
+    grid-column: 1 / -1;
+  }
+
   .sd-issue__story {
     grid-template-columns: minmax(0, 4rem) minmax(0, 1fr);
   }

@@ -38,18 +38,21 @@ jobs:
       CI: 1
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:editorial
       - run: npm run test:newsletter
       - name: Smoke test built Worker in hidden and editorial preview modes
         shell: bash
         run: |
           for editorial in preview hidden; do
-            SD_EDITORIAL_MODE="$editorial" npm run cloudflare:build -- --mode staging
+            SD_EDITORIAL_SOURCE=fixture SD_EDITORIAL_MODE="$editorial" npm run cloudflare:build -- --mode staging
             SD_CLOUDFLARE_BUILD=1 node node_modules/vite/bin/vite.js preview \
               --host 127.0.0.1 --mode staging --port 4182 --strictPort &
             preview_pid=$!
@@ -86,6 +89,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run perf:check
+      - run: npm run perf:editorial
       - name: Upload performance artifacts
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -94,10 +98,25 @@ jobs:
           path: performance-artifacts/
           retention-days: 14
 
+  studio:
+    name: Check and build Sanity Studio
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+      - run: npm ci --prefix studio
+      - run: npm run check --prefix studio
+      - run: npm run build --prefix studio
+
   deploy-staging:
     name: Deploy Cloudflare staging
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: [lint, test]
+    needs: [lint, test, studio]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -107,7 +126,9 @@ jobs:
       CF_SEND_TELEMETRY: "false"
       SD_D1_DATABASE_ID: ${{ vars.SD_D1_DATABASE_ID }}
       SD_STAGING_URL: ${{ vars.SD_STAGING_URL }}
-      SD_EDITORIAL_MODE: preview
+      SD_EDITORIAL_MODE: ${{ vars.SD_STAGING_EDITORIAL_MODE || 'hidden' }}
+      SD_EDITORIAL_SOURCE: sanity
+      SD_STAGING_ACCESS_ENABLED: ${{ vars.SD_STAGING_ACCESS_ENABLED || 'false' }}
       SD_SIGNUP_ENABLED: ${{ vars.SD_SIGNUP_ENABLED || 'false' }}
       SD_MAILCHIMP_SERVER: ${{ vars.SD_MAILCHIMP_SERVER }}
       SD_MAILCHIMP_AUDIENCE_ID: ${{ vars.SD_MAILCHIMP_AUDIENCE_ID }}
@@ -120,8 +141,31 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Build the staging Worker
+      - name: Check the staging access policy
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
+          if [[ "$SD_EDITORIAL_MODE" != hidden && "$SD_EDITORIAL_MODE" != preview ]]; then
+            echo "::error::Set SD_STAGING_EDITORIAL_MODE to hidden or preview."
+            exit 1
+          fi
+          if [[ "$SD_EDITORIAL_MODE" == preview && "$SD_STAGING_ACCESS_ENABLED" != true ]]; then
+            echo "::error::Enable and verify Cloudflare Access before deploying a Sanity preview."
+            exit 1
+          fi
+          if [[ "$SD_STAGING_ACCESS_ENABLED" == true ]]; then
+            node scripts/editorial/access.mjs "$SD_STAGING_URL"
+          fi
+      - name: Build and smoke-test the staging Worker
+        env:
+          SANITY_PROJECT_ID: ${{ vars.SANITY_PROJECT_ID }}
+          SANITY_DATASET: ${{ vars.SANITY_DATASET }}
+          SANITY_READ_TOKEN: ${{ secrets.SANITY_READ_TOKEN }}
+        run: |
+          SD_EDITORIAL_RELEASE_FILE="$RUNNER_TEMP/editorial-release.json"
+          export SD_EDITORIAL_RELEASE_FILE
+          echo "SD_EDITORIAL_RELEASE_FILE=$SD_EDITORIAL_RELEASE_FILE" >> "$GITHUB_ENV"
           if [[ -z "$SD_D1_DATABASE_ID" || -z "$SD_STAGING_URL" ]]; then
             echo "::error::Configure SD_D1_DATABASE_ID and SD_STAGING_URL in the cloudflare-staging environment."
             exit 1
@@ -131,7 +175,14 @@ jobs:
             echo "::error::Set valid SD_MAILCHIMP_SERVER and SD_MAILCHIMP_AUDIENCE_ID staging variables before enabling signup."
             exit 1
           fi
-          npm run cloudflare:build -- --mode staging
+          if [[ "$SD_EDITORIAL_MODE" == preview ]]; then
+            if ! npm run cloudflare:build -- --mode staging > "$RUNNER_TEMP/editorial-build.log" 2>&1; then
+              echo "::error::Private editorial preview build failed. Reproduce locally against the staging dataset."
+              exit 1
+            fi
+          else
+            npm run cloudflare:build -- --mode staging
+          fi
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import { readFileSync } from 'node:fs';
@@ -141,6 +192,29 @@ jobs:
           assert.equal(worker.workersDev, true);
           assert.equal(worker.env.SIGNUP_LIMITS.id, process.env.SD_D1_DATABASE_ID);
           assert.equal(worker.env.SIGNUP_ENABLED.value, process.env.SD_SIGNUP_ENABLED);
+          JS
+          SD_CLOUDFLARE_BUILD=1 node node_modules/vite/bin/vite.js preview \
+            --host 127.0.0.1 --mode staging --port 4182 --strictPort &
+          preview_pid=$!
+          trap 'kill "$preview_pid"' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-connrefused \
+            --retry-delay 1 --max-time 2 --output /dev/null http://127.0.0.1:4182/
+          if ! npm run smoke:routes -- http://127.0.0.1:4182 --editorial="$SD_EDITORIAL_MODE" --staging \
+            > "$RUNNER_TEMP/editorial-smoke.log" 2>&1; then
+            echo "::error::The prebuilt staging artifact failed route smoke tests."
+            exit 1
+          fi
+          node --input-type=module <<'JS' >> "$GITHUB_STEP_SUMMARY"
+          import { createHash } from 'node:crypto';
+          import { readFileSync } from 'node:fs';
+          const manifest = readFileSync(process.env.SD_EDITORIAL_RELEASE_FILE);
+          const { gitSha, mode, revisions } = JSON.parse(manifest);
+          console.log('### Staging editorial release');
+          console.log('');
+          console.log(`Git revision: ${gitSha}`);
+          console.log(`Editorial mode: ${mode}`);
+          console.log(`Document revisions: ${Object.keys(revisions).length}`);
+          console.log(`Manifest SHA-256: ${createHash('sha256').update(manifest).digest('hex')}`);
           JS
       - name: Deploy the tested revision
         id: deploy
@@ -174,13 +248,30 @@ jobs:
             ' "$secrets_file"
             deploy_args+=(--secrets-file "$secrets_file")
           fi
-          npx --no-install cf deploy "${deploy_args[@]}"
+          if [[ "$SD_EDITORIAL_MODE" == preview ]]; then
+            if ! npx --no-install cf deploy "${deploy_args[@]}" > "$RUNNER_TEMP/editorial-deploy.log" 2>&1; then
+              echo "::error::The prebuilt editorial preview failed to deploy."
+              exit 1
+            fi
+          else
+            npx --no-install cf deploy "${deploy_args[@]}"
+          fi
           echo "deployed=true" >> "$GITHUB_OUTPUT"
       - name: Smoke-test the staging URL
         if: steps.deploy.outputs.deployed == 'true'
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
-          smoke_args=("$SD_STAGING_URL" --cloudflare --editorial=preview --staging)
+          smoke_args=("$SD_STAGING_URL" --cloudflare --editorial="$SD_EDITORIAL_MODE" --staging)
+          if [[ "$SD_STAGING_ACCESS_ENABLED" == true ]]; then
+            smoke_args+=(--access)
+          fi
           if [[ "$SD_SIGNUP_ENABLED" == true ]]; then
             smoke_args+=(--signup-enabled)
           fi
-          npm run smoke:routes -- "${smoke_args[@]}"
+          if ! npm run smoke:routes -- "${smoke_args[@]}" > "$RUNNER_TEMP/live-smoke.log" 2>&1; then
+            echo "::error::The live staging deployment failed route or access smoke tests."
+            exit 1
+          fi
+          echo "Live staging route checks passed."
