@@ -165,3 +165,29 @@ test('Vite emits the appropriate HTML and metadata for all three modes', async (
     }
   }
 });
+
+test('the Cloudflare production build cannot use editorial fixtures', async (t) => {
+  const keys = [
+    'SD_EDITORIAL_MODE',
+    'SD_EDITORIAL_SOURCE',
+    'SD_CLOUDFLARE_BUILD',
+    'SD_PRODUCTION_DOMAIN',
+  ];
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  });
+  Object.assign(process.env, {
+    SD_EDITORIAL_MODE: 'published',
+    SD_EDITORIAL_SOURCE: 'fixture',
+    SD_CLOUDFLARE_BUILD: '1',
+    SD_PRODUCTION_DOMAIN: 'fixture.example',
+  });
+  await assert.rejects(
+    build({ mode: 'production', logLevel: 'silent', build: { write: false } }),
+    /Published Cloudflare artifacts require Sanity content/,
+  );
+});

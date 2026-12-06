@@ -97,6 +97,10 @@ export function renderPage(record, manifest, mode) {
   <meta property="og:description" content="${record.seo?.ogDescription ? escapeHtml(record.seo.ogDescription) : description}">
   <meta property="og:type" content="${article ? 'article' : 'website'}">
   ${mode === 'preview' ? '<meta name="robots" content="noindex">' : ''}
+  <link rel="preload" href="/node_modules/@fontsource/playfair-display/files/playfair-display-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/node_modules/@fontsource/playfair-display/files/playfair-display-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/node_modules/@fontsource/barlow/files/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/src/fonts.css">
   <link rel="stylesheet" href="/tokens/tokens.css">
   <link rel="stylesheet" href="/src/styles.css">

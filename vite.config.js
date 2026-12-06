@@ -225,6 +225,8 @@ export default defineConfig(async ({ command, mode, isPreview }) => {
   const source = serving ? 'fixture' : (process.env.SD_EDITORIAL_SOURCE ?? 'sanity');
   if (!['fixture', 'sanity'].includes(source))
     throw new Error('Set SD_EDITORIAL_SOURCE to fixture or sanity.');
+  if (building && cloudflareBuild && editorialMode === 'published' && source === 'fixture')
+    throw new Error('Published Cloudflare artifacts require Sanity content.');
   if (
     building &&
     editorialMode === 'preview' &&
