@@ -56,7 +56,7 @@ function identity(type, slug, source) {
   };
 }
 
-const ref = (type, slug) => ({
+export const ref = (type, slug) => ({
   _type: 'reference',
   _ref: `sd-${type}-${slug}`,
   _weak: true,

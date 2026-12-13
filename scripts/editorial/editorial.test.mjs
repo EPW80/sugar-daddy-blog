@@ -5,6 +5,7 @@ import { createManifest, safeLink } from './content.mjs';
 import { fixtures } from './fixture.mjs';
 import { extractIssue, importDrafts } from './import.mjs';
 import { renderEntryLinks, renderPage } from './render.mjs';
+import { preflight, seedDocuments } from './seed.mjs';
 
 test('the pinned extract preserves articles, sources, and issue teasers', () => {
   const documents = extractIssue();
@@ -62,6 +63,68 @@ test('the import is resumable and preserves existing editor changes', async (t) 
   assert.equal(stored.get(original._id).title, 'Edited section');
   client.datasets.list = async () => [{ name: 'editorial-test', aclMode: 'public' }];
   await assert.rejects(importDrafts(client, documents), /must be private/);
+});
+
+test('seeded drafts fill the empty sections and still require editorial sign-off', () => {
+  const seeded = seedDocuments();
+  assert.deepEqual(
+    seeded.map(({ _id }) => _id),
+    [
+      'drafts.sd-article-when-stress-becomes-burnout',
+      'drafts.sd-article-a-five-minute-skin-routine',
+    ],
+  );
+  const manifest = preflight(seeded);
+  const home = renderEntryLinks(
+    ['raw-sugar', 'sugar-levels', 'daddy-issues', 'sweet-dreams', 'sugar-coat']
+      .map((slug) => `<!-- editorial:section-${slug} -->`)
+      .join('\n'),
+    manifest,
+  );
+  assert.equal(home.match(/class="sd-card__story sd-link"/g).length, 5);
+  assert.match(home, /href="\/articles\/when-stress-becomes-burnout\/">Read the burnout story/);
+  assert.match(home, /href="\/articles\/a-five-minute-skin-routine\/">Read the skin story/);
+  for (const doc of seeded) {
+    const published = { ...doc, _id: doc._id.slice('drafts.'.length), _rev: 'seed' };
+    const sections = extractIssue()
+      .filter(({ _type }) => _type === 'section')
+      .map((section) => ({ ...section, _id: section._id.slice('drafts.'.length), _rev: 'seed' }));
+    assert.throws(
+      () => createManifest([...sections, published], 'published'),
+      /Invalid publication date/,
+    );
+    if (doc.requiresMedicalReview) {
+      assert.throws(
+        () =>
+          createManifest(
+            [...sections, { ...published, publicationDate: '2026-12-12' }],
+            'published',
+          ),
+        /Missing reviewer name/,
+      );
+    }
+  }
+});
+
+test('an issue story keeps its section card ahead of newer articles outside the issue', () => {
+  const documents = fixtures('published');
+  const newer = {
+    ...documents.find(({ _id }) => _id === 'article-training-on-a-busy-week'),
+    _id: 'article-newer-training',
+    slug: { current: 'newer-training' },
+    title: 'Newer training story',
+    publicationDate: '2026-12-10',
+  };
+  const manifest = createManifest([...documents, newer], 'published');
+  const card = renderEntryLinks('<!-- editorial:section-raw-sugar -->', manifest);
+  assert.match(card, /\/articles\/training-on-a-busy-week\//);
+  manifest.currentIssue.stories = manifest.currentIssue.stories.filter(
+    ({ article }) => article.section.slug !== 'raw-sugar',
+  );
+  assert.match(
+    renderEntryLinks('<!-- editorial:section-raw-sugar -->', manifest),
+    /\/articles\/newer-training\//,
+  );
 });
 
 test('the manifest rejects draft leakage, broken references, duplicate slugs and missing qualified review', () => {

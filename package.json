@@ -24,6 +24,7 @@
     "cloudflare:preview": "SD_CLOUDFLARE_BUILD=1 vite preview --host 127.0.0.1",
     "test:editorial": "node --test scripts/editorial/editorial.test.mjs",
     "editorial:import": "node scripts/editorial/import.mjs",
+    "editorial:seed": "node scripts/editorial/seed.mjs",
     "perf:editorial": "node scripts/performance.mjs --editorial"
   },
   "devDependencies": {
