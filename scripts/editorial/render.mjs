@@ -133,9 +133,24 @@ export function renderPage(record, manifest, mode) {
 </html>`;
 }
 
-export function renderEntryLinks(html, { currentIssue, sampleIssue }) {
+// Newest publication date first; undated drafts last; slug breaks ties.
+function newestFirst(left, right) {
+  if (left.publicationDate !== right.publicationDate) {
+    if (!left.publicationDate) return 1;
+    if (!right.publicationDate) return -1;
+    return right.publicationDate.localeCompare(left.publicationDate);
+  }
+  return left.slug.localeCompare(right.slug);
+}
+
+export function renderEntryLinks(html, { currentIssue, sampleIssue, articles = [] }) {
   const sections = new Map();
-  for (const { article } of currentIssue?.stories ?? []) {
+  // Current issue stories lead their sections; other articles fill sections the issue skips.
+  const candidates = [
+    ...(currentIssue?.stories ?? []).map(({ article }) => article),
+    ...articles.toSorted(newestFirst),
+  ];
+  for (const article of candidates) {
     if (!sections.has(article.section.slug)) sections.set(article.section.slug, article);
   }
   const slots = {

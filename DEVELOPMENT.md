@@ -265,6 +265,13 @@ private filename to inspect the converted document bodies if needed. Repeat for 
 editorial dataset once the import is approved. The importer preserves existing editor changes and
 refuses identities owned by another import. Revoke the write credential when finished.
 
+Run `npm run editorial:seed` to validate two draft articles, one each for Daddy Issues and Sugar Coat,
+against the imported sections without contacting Sanity. Then run `npm run editorial:seed -- --apply`
+with the same variables after the import. Expect two imported documents, then two existing documents on
+a re-run. The copy is draft material: before publishing, editors review it, add the publication date
+and record the qualified reviewer on the burnout article. The homepage card for a section the current
+issue does not cover links to that section's newest article.
+
 Set `SD_EDITORIAL_MODE=preview` and select the staging build mode for real drafts. The build uses
 the Sanity drafts perspective and validates the rendered route inventory. Set
 `SD_EDITORIAL_MODE=published` and `SD_PRODUCTION_DOMAIN` for a production artifact. The published
