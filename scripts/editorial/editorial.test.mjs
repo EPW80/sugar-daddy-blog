@@ -82,7 +82,10 @@ test('seeded drafts fill the empty sections and still require editorial sign-off
     manifest,
   );
   assert.equal(home.match(/class="sd-card__story sd-link"/g).length, 5);
-  assert.match(home, /href="\/articles\/when-stress-becomes-burnout\/">Read the burnout story/);
+  assert.match(
+    home,
+    /href="\/articles\/when-stress-becomes-burnout\/">When stress becomes burnout/,
+  );
   assert.match(home, /href="\/articles\/a-five-minute-skin-routine\/">Read the skin story/);
   for (const doc of seeded) {
     const published = { ...doc, _id: doc._id.slice('drafts.'.length), _rev: 'seed' };

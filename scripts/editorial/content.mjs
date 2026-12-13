@@ -3,8 +3,8 @@ import { createClient } from '@sanity/client';
 export const apiVersion = '2025-02-19';
 export const sections = {
   'raw-sugar': { image: 'sd-c1.svg', link: 'Read the training story' },
-  'sugar-levels': { image: 'sd-c2.svg', link: 'Read the bloodwork story' },
-  'daddy-issues': { image: 'sd-c3.svg', link: 'Read the burnout story' },
+  'sugar-levels': { image: 'sd-c2.svg' },
+  'daddy-issues': { image: 'sd-c3.svg' },
   'sweet-dreams': { image: 'sd-c4.svg', link: 'Read the sleep story' },
   'sugar-coat': { image: 'sd-c5.svg', link: 'Read the skin story' },
 };
