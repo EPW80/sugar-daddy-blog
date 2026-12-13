@@ -115,7 +115,9 @@ jobs:
 
   deploy-staging:
     name: Deploy Cloudflare staging
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    # Off unless the repository variable SD_STAGING_DEPLOY_ENABLED is 'true'. A job-level
+    # condition cannot read cloudflare-staging environment variables, so it is repo-level.
+    if: vars.SD_STAGING_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: [lint, test, studio]
     runs-on: ubuntu-latest
     timeout-minutes: 10
