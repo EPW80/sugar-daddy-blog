@@ -297,6 +297,7 @@ body.sd-scroll-lock {
 }
 .sd-hero__title em {
   font-weight: var(--sd-weight-regular);
+  line-height: 0;
 }
 .sd-hero__lede {
   margin: 30px 0 0;

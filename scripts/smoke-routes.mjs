@@ -168,6 +168,24 @@ async function main() {
     assert.equal(home.headers.get('x-frame-options'), 'DENY');
     assert.match(home.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
     assert.match(home.headers.get('permissions-policy') ?? '', /geolocation=\(\)/);
+    const fontPath = homeHtml.match(/<link\b[^>]*\bhref="(\/assets\/[^"]+\.woff2)"/i)?.[1];
+    assert.ok(fontPath, 'The homepage font preload is missing');
+    const fontResponse = await expectStatus(fontPath, 200, 'font/woff2');
+    assert.match(
+      fontResponse.headers.get('cache-control') ?? '',
+      /\bimmutable\b/,
+      'Fonts should be immutable',
+    );
+    await fontResponse.body?.cancel();
+    const script = homeHtml.match(/<script\b[^>]*\bsrc="(\/assets\/[^"]+\.js)"/i)?.[1];
+    assert.ok(script, 'The homepage script is missing');
+    const scriptResponse = await expectStatus(script, 200, 'application/javascript');
+    assert.doesNotMatch(
+      scriptResponse.headers.get('cache-control') ?? '',
+      /\bimmutable\b/,
+      'Scripts must revalidate so a deploy cannot pin a cached 404',
+    );
+    await scriptResponse.body?.cancel();
     const health = await expectStatus('/api/newsletter/health', 200, 'application/json');
     const healthBody = await health.json();
     assert.equal(healthBody.signup, signupEnabled, 'Health should report signup readiness');
