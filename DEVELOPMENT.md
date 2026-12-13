@@ -292,7 +292,9 @@ its routes. Choose a version that respects any withdrawals already in force.
 Staging builds (`--mode staging`) add `noindex` to every page and emit a disallowing
 `robots.txt`. Do not reuse the production domain for staging. A published production build
 requires `SD_PRODUCTION_DOMAIN`; without it the build fails rather than emitting incorrect
-canonical URLs. When the domain is set, the build injects canonical, Open Graph, Twitter
+canonical URLs. A `*.workers.dev` value, such as `sugar-daddy.<subdomain>.workers.dev`,
+serves production on the Worker's own `workers.dev` URL and attaches no custom domain.
+When the domain is set, the build injects canonical, Open Graph, Twitter
 card and favicon metadata, and emits `robots.txt` and `sitemap.xml` from the pages actually
 included in that editorial mode. Preview and local builds omit the sitemap and disallow
 crawling.

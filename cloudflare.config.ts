@@ -3,14 +3,16 @@ import { bindings, defineConfig, triggers } from 'cf/config';
 export default defineConfig(({ mode }) => {
   const staging = mode === 'staging';
   const databaseId = process.env.SD_D1_DATABASE_ID;
-  const domain = process.env.SD_PRODUCTION_DOMAIN;
+  const domain = process.env.SD_PRODUCTION_DOMAIN?.trim();
+  // A workers.dev hostname is the Worker's own subdomain, not a custom domain to attach.
+  const onWorkersDev = !staging && /\.workers\.dev$/i.test(domain ?? '');
   return {
     worker: {
       name: staging ? 'sugar-daddy-staging' : 'sugar-daddy',
       compatibilityDate: '2026-11-22',
       entrypoint: './worker/index.js',
-      domains: !staging && domain ? [domain] : [],
-      workersDev: staging,
+      domains: !staging && domain && !onWorkersDev ? [domain] : [],
+      workersDev: staging || onWorkersDev,
       previewUrls: false,
       observability: { enabled: true, redactQueryString: true },
       assets: {
