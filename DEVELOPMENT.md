@@ -353,8 +353,11 @@ and demo mode off. Disabling signup requires an empty endpoint and demo mode off
 
 ### Automatic staging deploys
 
-After lint and tests pass on a push to `main`, GitHub Actions deploys that revision
-to `sugar-daddy-staging` and runs route smoke checks against the live staging URL.
+Staging deploys are off by default. To turn them on, set the repository variable
+`SD_STAGING_DEPLOY_ENABLED=true` (Settings → Secrets and variables → Actions → Variables);
+it must be repository-level because the job's condition cannot read environment variables.
+When enabled, after lint and tests pass on a push to `main`, GitHub Actions deploys that
+revision to `sugar-daddy-staging` and runs route smoke checks against the live staging URL.
 The `cloudflare-staging` GitHub environment allows deployments from the `main` branch.
 Set `CLOUDFLARE_ACCOUNT_ID`, `SD_D1_DATABASE_ID`, and `SD_STAGING_URL` as environment
 variables and store the Cloudflare deployment token as the environment secret
