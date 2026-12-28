@@ -280,8 +280,12 @@ issue does not cover links to that section's newest article.
 
 Set `SD_EDITORIAL_MODE=preview` and select the staging build mode for real drafts. The build uses
 the Sanity drafts perspective and validates the rendered route inventory. Set `SD_EDITORIAL_MODE=published` and `SD_PRODUCTION_DOMAIN` for a production artifact. The published
-build ignores draft edits and validates required fields before generation. Keep a private editorial
-dataset throughout the release lifecycle. Install separate read credentials for staging and production.
+build ignores draft edits and validates required fields before generation. Sanity-backed builds
+always verify the dataset is private before fetching, then run a single projected query that
+requests only the fields the manifest validates or renders; Portable Text, references and nested
+objects pass through unchanged. Hidden and fixture builds contact no Sanity API. Keep a private
+editorial dataset throughout the release lifecycle. Install separate read credentials for staging
+and production.
 
 Editors publish section records first, then reviewed articles, then the issue. Add the publication
 date, sources and approved byline. If the article contains medical guidance, record the qualified

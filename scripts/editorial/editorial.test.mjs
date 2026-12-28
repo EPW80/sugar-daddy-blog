@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { build } from 'vite';
-import { createManifest, safeLink } from './content.mjs';
+import { createManifest, editorialQuery, loadManifest, safeLink } from './content.mjs';
 import { fixtures } from './fixture.mjs';
 import { extractIssue, importDrafts } from './import.mjs';
 import { renderEntryLinks, renderPage } from './render.mjs';
@@ -182,6 +182,110 @@ test('withdrawing a story removes its route and links, and corrections render as
     /Escaped &lt;script&gt;example/,
   );
   assert.doesNotMatch(renderEntryLinks('<!-- editorial:sample-story -->', manifest), /all three/);
+});
+
+test('Sanity-backed builds verify dataset privacy once, then run one projected fetch', async (t) => {
+  const originalDataset = process.env.SANITY_DATASET;
+  const originalToken = process.env.SANITY_READ_TOKEN;
+  process.env.SANITY_DATASET = 'editorial-test';
+  process.env.SANITY_READ_TOKEN = 'test-token';
+  t.after(() => {
+    for (const [key, original] of [
+      ['SANITY_DATASET', originalDataset],
+      ['SANITY_READ_TOKEN', originalToken],
+    ]) {
+      if (original === undefined) delete process.env[key];
+      else process.env[key] = original;
+    }
+  });
+  const calls = [];
+  const client = {
+    datasets: {
+      list: async () => {
+        calls.push('visibility');
+        return [{ name: 'editorial-test', aclMode: 'private' }];
+      },
+    },
+    fetch: async (query) => {
+      calls.push('fetch');
+      assert.equal(query, editorialQuery);
+      return fixtures('preview');
+    },
+  };
+  const manifest = await loadManifest('preview', 'sanity', async (token, perspective) => {
+    assert.ok(token);
+    calls.push(`client:${perspective}`);
+    return client;
+  });
+  assert.deepEqual(calls, ['client:drafts', 'visibility', 'fetch']);
+  assert.equal(manifest.articles.length, 4);
+  const draftOnly = manifest.articles.find(({ slug }) => slug === 'preview-only');
+  assert.ok(draftOnly?.draft);
+  assert.equal(manifest.revisions['drafts.article-sunday-wind-down'], 'fixture-draft');
+});
+
+test('a dataset that cannot be verified fails before any content fetch', async (t) => {
+  const originalDataset = process.env.SANITY_DATASET;
+  process.env.SANITY_DATASET = 'editorial-test';
+  t.after(() => {
+    if (originalDataset === undefined) delete process.env.SANITY_DATASET;
+    else process.env.SANITY_DATASET = originalDataset;
+  });
+  let fetches = 0;
+  const client = {
+    datasets: { list: async () => [{ name: 'editorial-test', aclMode: 'public' }] },
+    fetch: async () => {
+      fetches += 1;
+      return [];
+    },
+  };
+  await assert.rejects(
+    loadManifest('published', 'sanity', () => client),
+    /must be private/,
+  );
+  client.datasets.list = async () => {
+    throw new Error('network down');
+  };
+  await assert.rejects(
+    loadManifest('published', 'sanity', () => client),
+    /dataset visibility/,
+  );
+  assert.equal(fetches, 0);
+});
+
+test('hidden and fixture builds perform zero Sanity operations', async () => {
+  let clients = 0;
+  const clientFactory = () => {
+    clients += 1;
+    throw new Error('Sanity must not be contacted');
+  };
+  const hidden = await loadManifest('hidden', 'sanity', clientFactory);
+  assert.deepEqual([hidden.articles, hidden.issues], [[], []]);
+  await loadManifest('preview', 'fixture', clientFactory);
+  await loadManifest('published', 'fixture', clientFactory);
+  assert.equal(clients, 0);
+});
+
+test('the projection preserves draft labels, revisions, related links, review and SEO', () => {
+  const fields = editorialQuery
+    .slice(editorialQuery.indexOf('{') + 1, -1)
+    .split(',')
+    .map((field) => field.trim());
+  const documents = fixtures('published').map((doc) =>
+    Object.fromEntries(fields.filter((field) => field in doc).map((field) => [field, doc[field]])),
+  );
+  documents.find(({ _type }) => _type === 'article').seo = {
+    description: 'Custom SEO description.',
+    ogTitle: 'Custom OG title',
+  };
+  const manifest = createManifest(documents, 'published');
+  assert.ok(Object.keys(manifest.revisions).every((id) => !id.startsWith('drafts.')));
+  const page = renderPage(manifest.articles[0], manifest, 'published');
+  assert.match(page, /Read next/);
+  assert.match(page, /Custom SEO description/);
+  assert.match(page, /Custom OG title/);
+  delete documents.find((doc) => doc.requiresMedicalReview).reviewer;
+  assert.throws(() => createManifest(documents, 'published'), /Missing reviewer name/);
 });
 
 test('Vite emits the appropriate HTML and metadata for all three modes', async (t) => {
