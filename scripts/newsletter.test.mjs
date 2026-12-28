@@ -171,6 +171,31 @@ test('IP limit applies across unique emails and expired windows do not block new
   assert.equal((await submit('limit0@example.test', { ip })).status, 202);
 });
 
+test('an email-limited request refunds its IP attempt and stays out of the provider', async () => {
+  const email = 'refund@example.test';
+  const ip = '192.0.2.60';
+  for (let attempt = 0; attempt < 3; attempt += 1)
+    assert.equal((await submit(email, { ip: `192.0.2.${61 + attempt}` })).status, 202);
+
+  const beforeProviders = providerRequests.length;
+  const rejected = await submit(email, { ip });
+  assert.equal(rejected.status, 429);
+  const seconds = Number(rejected.headers.get('Retry-After'));
+  assert.ok(seconds > 0 && seconds <= 3600);
+  assert.equal(providerRequests.length, beforeProviders);
+  const stillLimited = await submit(email, { ip: '192.0.2.70' });
+  assert.equal(stillLimited.status, 429);
+
+  // The refund restored the shared IP budget: ten fresh emails still fit.
+  const responses = await Promise.all(
+    Array.from({ length: 10 }, (_, index) => submit(`fresh${index}@example.test`, { ip })),
+  );
+  assert.deepEqual(
+    responses.map(({ status }) => status),
+    Array.from({ length: 10 }, () => 202),
+  );
+});
+
 test('transient provider failures are refunded and remain retryable', async () => {
   const ip = '192.0.2.50';
   setProviderFailure(true);
