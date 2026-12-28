@@ -177,23 +177,67 @@ test('an email-limited request refunds its IP attempt and stays out of the provi
   for (let attempt = 0; attempt < 3; attempt += 1)
     assert.equal((await submit(email, { ip: `192.0.2.${61 + attempt}` })).status, 202);
 
-  const beforeProviders = providerRequests.length;
+  const attempts = database.prepare(
+    'SELECT key, expires_at, attempts FROM signup_limits WHERE attempts > 0 ORDER BY key, expires_at',
+  );
+  const { results: before } = await attempts.all();
+  const beforeRequests = memberRequests.length;
   const rejected = await submit(email, { ip });
   assert.equal(rejected.status, 429);
   const seconds = Number(rejected.headers.get('Retry-After'));
   assert.ok(seconds > 0 && seconds <= 3600);
-  assert.equal(providerRequests.length, beforeProviders);
-  const stillLimited = await submit(email, { ip: '192.0.2.70' });
-  assert.equal(stillLimited.status, 429);
+  assert.equal(memberRequests.length, beforeRequests);
+  assert.deepEqual((await attempts.all()).results, before);
+  assert.equal((await submit('fresh@example.test', { ip })).status, 202);
+});
 
-  // The refund restored the shared IP budget: ten fresh emails still fit.
-  const responses = await Promise.all(
-    Array.from({ length: 10 }, (_, index) => submit(`fresh${index}@example.test`, { ip })),
-  );
-  assert.deepEqual(
-    responses.map(({ status }) => status),
-    Array.from({ length: 10 }, () => 202),
-  );
+test('a failed IP refund preserves the email-limit response and records the failure', async (t) => {
+  t.mock.method(Date, 'now', () => 3_601_000);
+  const log = t.mock.method(console, 'error', () => {});
+  const provider = t.mock.method(globalThis, 'fetch', async () => {
+    throw new Error('Unexpected provider request');
+  });
+  const refundWrite = t.mock.fn(async () => {
+    throw new Error('D1 unavailable');
+  });
+  const reservations = [{ attempts: 1 }, null];
+  const request = new Request(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.90' },
+    body: JSON.stringify({
+      email: 'refund-error@example.test',
+      source: 'homepage-popup',
+      page: '/',
+    }),
+  });
+  const response = await worker.fetch(request, {
+    SIGNUP_ENABLED: 'true',
+    SIGNUP_LIMIT_KEY: 'local-test-key',
+    MAILCHIMP_API_KEY: 'local-test-token',
+    MAILCHIMP_SERVER: 'us1',
+    MAILCHIMP_AUDIENCE_ID: 'audience',
+    CONSENT_VERSION: 'inner-circle-v1',
+    SIGNUP_LIMITS: {
+      prepare() {
+        return {
+          bind() {
+            return { first: async () => reservations.shift(), run: refundWrite };
+          },
+        };
+      },
+    },
+  });
+
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get('Retry-After'), '3599');
+  assert.equal((await response.json()).code, 'rate_limited');
+  assert.equal(refundWrite.mock.callCount(), 1);
+  assert.equal(provider.mock.callCount(), 0);
+  assert.equal(log.mock.callCount(), 1);
+  const [event, details] = log.mock.calls[0].arguments;
+  assert.equal(event, 'newsletter_signup');
+  assert.equal(details.outcome, 'ip_refund_error');
+  assert.equal(details.requestId, response.headers.get('X-Request-Id'));
 });
 
 test('transient provider failures are refunded and remain retryable', async () => {

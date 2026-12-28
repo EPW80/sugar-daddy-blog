@@ -271,21 +271,35 @@ test('the projection preserves draft labels, revisions, related links, review an
     .slice(editorialQuery.indexOf('{') + 1, -1)
     .split(',')
     .map((field) => field.trim());
-  const documents = fixtures('published').map((doc) =>
-    Object.fromEntries(fields.filter((field) => field in doc).map((field) => [field, doc[field]])),
-  );
-  documents.find(({ _type }) => _type === 'article').seo = {
-    description: 'Custom SEO description.',
-    ogTitle: 'Custom OG title',
-  };
-  const manifest = createManifest(documents, 'published');
-  assert.ok(Object.keys(manifest.revisions).every((id) => !id.startsWith('drafts.')));
-  const page = renderPage(manifest.articles[0], manifest, 'published');
-  assert.match(page, /Read next/);
-  assert.match(page, /Custom SEO description/);
-  assert.match(page, /Custom OG title/);
-  delete documents.find((doc) => doc.requiresMedicalReview).reviewer;
-  assert.throws(() => createManifest(documents, 'published'), /Missing reviewer name/);
+  for (const mode of ['preview', 'published']) {
+    const documents = fixtures(mode);
+    documents.find(({ _type }) => _type === 'article').seo = {
+      description: 'Custom SEO description.',
+      ogTitle: 'Custom OG title',
+      ogDescription: 'Custom OG description.',
+    };
+    const projected = documents.map((doc) =>
+      Object.fromEntries(
+        fields.filter((field) => field in doc).map((field) => [field, doc[field]]),
+      ),
+    );
+    const manifest = createManifest(projected, mode);
+    const page = renderPage(manifest.articles[0], manifest, mode);
+    assert.match(page, /Read next/);
+    assert.match(page, /Custom SEO description/);
+    assert.match(page, /Custom OG title/);
+    assert.match(page, /Custom OG description/);
+    if (mode === 'preview') {
+      assert.match(page, /data-editorial-draft/);
+      assert.equal(manifest.revisions['drafts.article-sunday-wind-down'], 'fixture-draft');
+    } else {
+      assert.doesNotMatch(page, /data-editorial-draft/);
+      assert.equal(manifest.revisions['article-sunday-wind-down'], 'fixture-published');
+      assert.ok(Object.keys(manifest.revisions).every((id) => !id.startsWith('drafts.')));
+      delete projected.find((doc) => doc.requiresMedicalReview).reviewer;
+      assert.throws(() => createManifest(projected, mode), /Missing reviewer name/);
+    }
+  }
 });
 
 test('Vite emits the appropriate HTML and metadata for all three modes', async (t) => {
