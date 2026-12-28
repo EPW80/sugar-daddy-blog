@@ -147,8 +147,10 @@ Mailchimp reports `Member Exists`, the Worker looks up the member: subscribed/pe
 receive the same 202, unsubscribed/cleaned members are patched back to `pending`, and an
 unmailable record returns the resubscribe-required error rather than a false success.
 Provider failures are refunded from the IP/email rate-limit counters so transient outages do
-not lock a reader out. “Use a different email” opens a blank form while preserving popup
-suppression for the current browser.
+not lock a reader out. A request rejected by the email limit also releases the IP attempt it
+consumed, so a reader retrying a limited address does not shrink the shared per-IP budget; the
+email counter and its `Retry-After` are left untouched. “Use a different email” opens a blank
+form while preserving popup suppression for the current browser.
 
 ### Live signup launch gate
 
@@ -277,8 +279,7 @@ and record the qualified reviewer on the burnout article. The homepage card for 
 issue does not cover links to that section's newest article.
 
 Set `SD_EDITORIAL_MODE=preview` and select the staging build mode for real drafts. The build uses
-the Sanity drafts perspective and validates the rendered route inventory. Set
-`SD_EDITORIAL_MODE=published` and `SD_PRODUCTION_DOMAIN` for a production artifact. The published
+the Sanity drafts perspective and validates the rendered route inventory. Set `SD_EDITORIAL_MODE=published` and `SD_PRODUCTION_DOMAIN` for a production artifact. The published
 build ignores draft edits and validates required fields before generation. Keep a private editorial
 dataset throughout the release lifecycle. Install separate read credentials for staging and production.
 
