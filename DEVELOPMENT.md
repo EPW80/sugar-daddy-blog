@@ -4,6 +4,9 @@ The application follows layout 1a in [the original handoff](README.md). It uses
 vanilla HTML, CSS and JavaScript with Vite for development and static builds.
 The original `reference/`, artwork, tokens and supplied screenshots are retained.
 
+See [Sugar Daddy workflows](docs/WORKFLOWS.md) for PR review, release
+approval and the status of each workflow gate.
+
 ## Run and verify
 
 Use Node 24 (`nvm use`), then:
@@ -29,6 +32,7 @@ npx playwright install chromium webkit  # once per environment
 npm run lint                           # Biome lint + format check (no writes)
 npm run format                         # apply Biome formatting and safe lint fixes
 npm run check:secrets                  # scan tracked files for credential patterns
+npm run preflight -- origin/main       # scan tracked files, check committed branch and route review
 npm run check                          # lint, secret scan, Worker tests, Chromium + WebKit suites
 npm test -- --project=chromium          # Chromium only; still builds fresh output
 npm run test:ui                         # interactive runner; also uses a fresh build
@@ -382,6 +386,11 @@ Set `SD_SIGNUP_ENABLED=false` and rerun CI on `main` to close staging signup.
 Apply D1 migrations separately before deploying a change that depends on them.
 
 ### Staging and production
+
+Record the approvals, tested revision, recovery steps and verification in the
+[release record](docs/WORKFLOWS.md#release-and-recovery). For a manual production deployment,
+record written technical-admin approval, the merged PR, and an observer or
+private command record before executing the deployment.
 
 1. Select the Sugar Daddy Cloudflare account. Create distinct D1 databases for
    `sugar-daddy-staging` and `sugar-daddy`. Apply the committed schema to the intended

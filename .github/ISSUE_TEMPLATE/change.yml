@@ -1,0 +1,27 @@
+name: Project change
+description: Track an implementation, business decision, or live activation.
+body:
+  - type: dropdown
+    id: change-class
+    attributes:
+      label: Change class
+      options:
+        - Technical-only
+        - Business decision
+        - Activation or data collection
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Intended outcome
+      description: Describe the change and who it affects. Keep private data and security reports out of public issues.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List what reviewers can verify. Include the data purpose and disable path if this activates collection.
+    validations:
+      required: true
