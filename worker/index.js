@@ -250,12 +250,24 @@ async function subscribe(request, env) {
 
     emailKey = await counterKey(key, 'email', email);
     const emailReservation = await reserveAttempt(env.SIGNUP_LIMITS, emailKey, now, 3600, 3);
-    if (emailReservation.retryAfter)
+    if (emailReservation.retryAfter) {
+      // The email limit rejected this request, so give back the IP attempt it
+      // consumed. The email counter and its Retry-After stay untouched.
+      try {
+        await releaseAttempt(env.SIGNUP_LIMITS, ipKey, ipExpiresAt);
+      } catch (error) {
+        console.error('newsletter_signup', {
+          requestId,
+          outcome: 'ip_refund_error',
+          message: error?.message,
+        });
+      }
       return respond(
         429,
         { error: 'Try again later', code: 'rate_limited' },
         { 'Retry-After': emailReservation.retryAfter },
       );
+    }
     emailExpiresAt = emailReservation.expiresAt;
   } catch (error) {
     console.error('newsletter_signup', {
