@@ -699,6 +699,7 @@ body.sd-scroll-lock {
   text-underline-offset: 2px;
 }
 .sd-textbtn {
+  white-space: nowrap;
   background: none;
   border: 0;
   padding: 12px 0;
