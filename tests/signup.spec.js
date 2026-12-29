@@ -584,8 +584,12 @@ test('the mobile sheet prevents background scrolling', async ({ page }) => {
   expect(await page.evaluate(() => scrollY)).toBe(before);
 });
 
-for (const path of ['/', '/inner-circle/']) {
-  test(`${path} loads its fonts locally with no external requests`, async ({ page }) => {
+for (const [path, preloadCount] of [
+  ['/', 2],
+  ['/inner-circle/', 2],
+  ['/articles/sunday-wind-down/', 3],
+]) {
+  test(`${path} loads its sans-serif fonts locally with no external requests`, async ({ page }) => {
     const external = [];
     const failedFonts = [];
     page.on('request', (request) => {
@@ -597,17 +601,21 @@ for (const path of ['/', '/inner-circle/']) {
     });
     // A disconnected third party must have no effect on the page's typography.
     await page.route('https://**/*', (route) => route.abort());
-    await visit(page, `${path}?sd_popup=0`);
+    await page.goto(`${path}?sd_popup=0&sd_intro=0`);
     const fonts = await page.evaluate(async () => {
       const faces = [...document.fonts];
       await Promise.all(faces.map((face) => face.load()));
-      return faces.map((face) => face.status);
+      return faces.map(({ family, status }) => ({ family, status }));
     });
-    expect(fonts).toHaveLength(9);
-    expect(fonts.every((status) => status === 'loaded')).toBe(true);
+    expect(fonts).toHaveLength(7);
+    expect(fonts.every(({ status }) => status === 'loaded')).toBe(true);
+    expect(new Set(fonts.map(({ family }) => family.replaceAll('"', '')))).toEqual(
+      new Set(['Barlow', 'Barlow Condensed']),
+    );
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-family', /^"?Barlow"?,/);
     expect(failedFonts).toEqual([]);
     expect(external).toEqual([]);
-    await expect(page.locator('link[rel="preload"][as="font"]')).toHaveCount(2);
+    await expect(page.locator('link[rel="preload"][as="font"]')).toHaveCount(preloadCount);
     const preloads = await page
       .locator('link[rel="preload"][as="font"]')
       .evaluateAll((links) => links.map((link) => link.href));

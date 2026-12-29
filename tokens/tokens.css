@@ -1,5 +1,5 @@
 /* Sugar Daddy — design tokens
-   Source of truth for the reference implementation. Mirror of tokens.json. */
+   Source of truth for the application. Mirror of tokens.json. */
 :root {
   /* ── Color: dark grounds ───────────────────────────── */
   --sd-color-ink-900: #0e0406;      /* announcement bar, creed band */
@@ -40,7 +40,7 @@
   --sd-scrim-modal: rgba(10, 3, 5, .72);
 
   /* ── Typography: families ──────────────────────────── */
-  --sd-font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --sd-font-display: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
   --sd-font-body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
   --sd-font-label: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
 

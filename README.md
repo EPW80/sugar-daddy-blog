@@ -4,6 +4,7 @@
 > Run `npm ci` and `npm run dev` (Node 24 recommended). Run `npm run check` to build and
 > test it; install Chromium once with `npx playwright install chromium`.
 > See [DEVELOPMENT.md](DEVELOPMENT.md) for folder ownership, signup configuration and remaining integrations.
+> The runnable site uses Barlow sans-serif typography. The typography table below describes the original design.
 > The original handoff files below are preserved. Signup is unavailable until an endpoint or explicit demo mode is configured.
 
 **Version:** 1.0 · **Date:** 2026-11-19 · **Primary layout:** 1a "Clean cut" · **Source:** Sugar Daddy design canvas (layouts 1a / 1b / 1c)

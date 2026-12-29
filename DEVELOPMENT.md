@@ -316,9 +316,10 @@ The privacy and terms pages use placeholder `@sugardaddy.example` contact addres
 them with monitored inboxes and obtain legal approval before launch. `SD_CONTACT_EMAIL` is
 not yet a build variable, so the addresses are currently maintained in the HTML.
 
-The nine specified Latin font faces are self-hosted from pinned Fontsource packages with
-`font-display: swap`. Both main pages preload Playfair 400 and Barlow 300; Vite rewrites
-font URLs to hashed assets. Keep `licenses/` in deployed output. See the
+The site self-hosts seven Latin faces with `font-display: swap`. Barlow is used for headings
+and body copy, and Barlow Condensed is used for labels. The homepage and signup page preload
+Barlow 400 in regular and italic. Vite rewrites font URLs to hashed assets. Keep `licenses/`
+in deployed output. See the
 [Fontsource guide](https://fontsource.org/docs/getting-started/install) for package usage;
 add appropriate subsets when supporting characters beyond Latin.
 
