@@ -1,4 +1,4 @@
-import { defineArrayMember, defineField, defineType } from 'sanity';
+import { defineArrayMember, defineField, defineType, getDraftId, getPublishedId } from 'sanity';
 
 const title = () =>
   defineField({ name: 'title', type: 'string', validation: (rule) => rule.required() });
@@ -19,18 +19,42 @@ const slug = () =>
 const dek = () =>
   defineField({ name: 'dek', type: 'text', rows: 2, validation: (rule) => rule.required() });
 const date = () =>
-  defineField({ name: 'publicationDate', type: 'date', validation: (rule) => rule.required() });
+  defineField({
+    name: 'publicationDate',
+    type: 'date',
+    group: 'publishing',
+    validation: (rule) => rule.required(),
+  });
 const seo = () =>
   defineField({
     name: 'seo',
     title: 'Search and social metadata',
     type: 'object',
+    group: 'publishing',
     fields: [
       defineField({ name: 'description', type: 'string' }),
       defineField({ name: 'ogTitle', title: 'Social title', type: 'string' }),
       defineField({ name: 'ogDescription', title: 'Social description', type: 'string' }),
     ],
   });
+
+const editorialGroups = [{ name: 'publishing', title: 'Publishing' }];
+
+const publicationOrder = {
+  name: 'publicationDate',
+  title: 'Publication date, newest first',
+  by: [{ field: 'publicationDate', direction: 'desc' as const }],
+};
+
+type IssueStory = { article?: { _ref?: string } };
+
+function issueStoryIds(stories: unknown) {
+  if (!Array.isArray(stories)) return [];
+  return (stories as IssueStory[])
+    .map((story) => story?.article?._ref)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+    .map(getPublishedId);
+}
 
 const section = defineType({
   name: 'section',
@@ -45,6 +69,9 @@ const section = defineType({
 const article = defineType({
   name: 'article',
   type: 'document',
+  groups: editorialGroups,
+  orderings: [publicationOrder],
+  preview: { select: { title: 'title', subtitle: 'publicationDate' } },
   fields: [
     title(),
     slug(),
@@ -58,6 +85,7 @@ const article = defineType({
     defineField({
       name: 'byline',
       type: 'string',
+      group: 'publishing',
       initialValue: 'Sugar Daddy Editorial',
       validation: (rule) => rule.required(),
     }),
@@ -103,6 +131,7 @@ const article = defineType({
     defineField({
       name: 'sources',
       type: 'array',
+      group: 'publishing',
       of: [
         defineArrayMember({
           name: 'source',
@@ -127,11 +156,13 @@ const article = defineType({
     defineField({
       name: 'requiresMedicalReview',
       type: 'boolean',
+      group: 'publishing',
       validation: (rule) => rule.required(),
     }),
     defineField({
       name: 'reviewer',
       type: 'object',
+      group: 'publishing',
       fields: [
         defineField({ name: 'name', type: 'string', validation: (rule) => rule.required() }),
         defineField({ name: 'credentials', type: 'string', validation: (rule) => rule.required() }),
@@ -147,6 +178,7 @@ const article = defineType({
     defineField({
       name: 'corrections',
       type: 'array',
+      group: 'publishing',
       of: [
         defineArrayMember({
           name: 'correction',
@@ -166,6 +198,9 @@ const article = defineType({
 const issue = defineType({
   name: 'issue',
   type: 'document',
+  groups: editorialGroups,
+  orderings: [publicationOrder],
+  preview: { select: { title: 'title', subtitle: 'publicationDate' } },
   fields: [
     title(),
     slug(),
@@ -199,25 +234,33 @@ const issue = defineType({
           .required()
           .min(1)
           .custom((items) => {
-            const ids = (items as { article?: { _ref?: string } }[] | undefined)?.map(
-              ({ article }) => article?._ref,
-            );
-            return !ids || ids.length === new Set(ids).size || 'Each article can appear once.';
+            const ids = issueStoryIds(items);
+            return ids.length === new Set(ids).size || 'Each article can appear once.';
           }),
     }),
     defineField({
       name: 'lead',
       type: 'reference',
       to: [{ type: 'article' }],
-      validation: (rule) =>
-        rule.required().custom((lead, { document }) => {
-          const stories = document?.stories as { article?: { _ref?: string } }[] | undefined;
-          return (
-            !lead ||
-            stories?.some(({ article }) => article?._ref === lead._ref) ||
-            'Choose a lead article from the stories in this issue.'
-          );
+      description: 'Add articles to Stories before choosing the lead.',
+      options: {
+        disableNew: true,
+        filter: ({ document }) => ({
+          filter: '_id in $storyIds',
+          params: {
+            storyIds: issueStoryIds(document?.stories).flatMap((id) => [id, getDraftId(id)]),
+          },
         }),
+      },
+      validation: (rule) =>
+        rule
+          .required()
+          .custom(
+            (lead, { document }) =>
+              !lead ||
+              issueStoryIds(document?.stories).includes(getPublishedId(lead._ref)) ||
+              'Choose a lead article from the stories in this issue.',
+          ),
     }),
     seo(),
     defineField({ name: 'migrationSource', type: 'string', hidden: true, readOnly: true }),

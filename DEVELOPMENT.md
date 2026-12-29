@@ -262,6 +262,11 @@ project's `editorial` dataset. Set
 dataset. Authenticate with a project member account. Studio configuration contains only the public
 project and dataset identifiers. The site's build client and write credentials live outside Studio.
 
+The Publishing tab groups publication date and search metadata for issues and articles. For
+articles it also includes the byline, sources, medical review and corrections. Article and issue
+lists display the publication date and can be sorted newest first. Add articles to an issue's
+Stories list before choosing its lead so the picker can show the eligible articles.
+
 Run `npm run editorial:import` to extract and validate the pinned source without contacting Sanity.
 Check the nine document IDs, the lead story, story order and review flags before loading content.
 Set `SANITY_PROJECT_ID`, `SANITY_DATASET` and a temporary `SANITY_WRITE_TOKEN` for a **private**
