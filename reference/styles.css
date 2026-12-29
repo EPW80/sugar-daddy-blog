@@ -4,6 +4,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
+  --sd-font-display: "Playfair Display", Georgia, "Times New Roman", serif;
   margin: 0;
   background: var(--sd-color-bone-100);
   color: var(--sd-color-text-on-light);
