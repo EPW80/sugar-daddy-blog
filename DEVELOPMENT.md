@@ -4,6 +4,9 @@ The application follows layout 1a in [the original handoff](README.md). It uses
 vanilla HTML, CSS and JavaScript with Vite for development and static builds.
 The original `reference/`, artwork, tokens and supplied screenshots are retained.
 
+See [Sugar Daddy workflows](docs/WORKFLOWS.md) for PR review, release
+approval and the status of each workflow gate.
+
 ## Run and verify
 
 Use Node 24 (`nvm use`), then:
@@ -29,6 +32,7 @@ npx playwright install chromium webkit  # once per environment
 npm run lint                           # Biome lint + format check (no writes)
 npm run format                         # apply Biome formatting and safe lint fixes
 npm run check:secrets                  # scan tracked files for credential patterns
+npm run preflight -- origin/main       # scan tracked files, check committed branch and route review
 npm run check                          # lint, secret scan, Worker tests, Chromium + WebKit suites
 npm test -- --project=chromium          # Chromium only; still builds fresh output
 npm run test:ui                         # interactive runner; also uses a fresh build
@@ -143,8 +147,10 @@ Mailchimp reports `Member Exists`, the Worker looks up the member: subscribed/pe
 receive the same 202, unsubscribed/cleaned members are patched back to `pending`, and an
 unmailable record returns the resubscribe-required error rather than a false success.
 Provider failures are refunded from the IP/email rate-limit counters so transient outages do
-not lock a reader out. “Use a different email” opens a blank form while preserving popup
-suppression for the current browser.
+not lock a reader out. A request rejected by the email limit releases its IP attempt and
+preserves the email counter and `Retry-After`. If the refund write fails, the Worker logs
+the request ID and returns the same `429`. “Use a different email” opens a blank form while
+preserving popup suppression for the current browser.
 
 ### Live signup launch gate
 
@@ -273,10 +279,13 @@ and record the qualified reviewer on the burnout article. The homepage card for 
 issue does not cover links to that section's newest article.
 
 Set `SD_EDITORIAL_MODE=preview` and select the staging build mode for real drafts. The build uses
-the Sanity drafts perspective and validates the rendered route inventory. Set
-`SD_EDITORIAL_MODE=published` and `SD_PRODUCTION_DOMAIN` for a production artifact. The published
-build ignores draft edits and validates required fields before generation. Keep a private editorial
-dataset throughout the release lifecycle. Install separate read credentials for staging and production.
+the Sanity drafts perspective and validates the rendered route inventory. For a production artifact,
+set `SD_EDITORIAL_MODE=published` and `SD_PRODUCTION_DOMAIN`. The published build ignores draft
+edits and validates required fields before generation. Both modes verify the dataset is private
+before submitting a single projected query to the uncached Sanity API for current revisions. The
+projection keeps the fields used by validation and rendering, including complete Portable Text,
+references and nested objects. Hidden and fixture builds make zero Sanity calls. Install separate
+read credentials for staging and production.
 
 Editors publish section records first, then reviewed articles, then the issue. Add the publication
 date, sources and approved byline. If the article contains medical guidance, record the qualified
@@ -382,6 +391,11 @@ Set `SD_SIGNUP_ENABLED=false` and rerun CI on `main` to close staging signup.
 Apply D1 migrations separately before deploying a change that depends on them.
 
 ### Staging and production
+
+Record the approvals, tested revision, recovery steps and verification in the
+[release record](docs/WORKFLOWS.md#release-and-recovery). For a manual production deployment,
+record written technical-admin approval, the merged PR, and an observer or
+private command record before executing the deployment.
 
 1. Select the Sugar Daddy Cloudflare account. Create distinct D1 databases for
    `sugar-daddy-staging` and `sugar-daddy`. Apply the committed schema to the intended

@@ -14,6 +14,7 @@
     "test:ui": "playwright test --ui",
     "check": "biome check . && npm run check:secrets && npm run test:editorial && npm run test:newsletter && npm test",
     "check:secrets": "node scripts/check-secrets.mjs",
+    "preflight": "node scripts/preflight.mjs",
     "smoke:routes": "node scripts/smoke-routes.mjs",
     "perf": "node scripts/performance.mjs",
     "perf:check": "node scripts/performance.mjs",

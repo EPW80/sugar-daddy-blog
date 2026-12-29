@@ -257,20 +257,25 @@ export async function assertPrivateDataset(client) {
   requireValue(dataset?.aclMode === 'private', 'The editorial dataset must be private.');
 }
 
-export async function loadManifest(mode, source) {
+// Fetch only the fields createManifest validates or renders. Portable Text,
+// references, and nested objects are passed through as Sanity supplies them.
+export const editorialQuery =
+  '*[_type in ["section", "article", "issue"]]{_id,_rev,_type,_originalId,slug,title,dek,byline,body,sources,reviewer,corrections,publicationDate,stories,lead,section,related,requiresMedicalReview,seo}';
+
+export async function loadManifest(mode, source, clientFactory = sanityClient) {
   if (mode === 'hidden') return createManifest([], mode);
   if (source === 'fixture') {
     const { fixtures } = await import('./fixture.mjs');
     return createManifest(fixtures(mode), mode);
   }
-  const client = sanityClient(
+  const client = await clientFactory(
     process.env.SANITY_READ_TOKEN,
     mode === 'preview' ? 'drafts' : 'published',
   );
   await assertPrivateDataset(client);
   let documents;
   try {
-    documents = await client.fetch('*[_type in ["section", "article", "issue"]]');
+    documents = await client.fetch(editorialQuery);
   } catch (error) {
     // Provider errors can contain request details. Log only the safe status code.
     const status = Number.isInteger(error?.statusCode) ? ` (${error.statusCode})` : '';
