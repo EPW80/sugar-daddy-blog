@@ -144,14 +144,17 @@ function newestFirst(left, right) {
 }
 
 export function renderEntryLinks(html, { currentIssue, sampleIssue, articles = [] }) {
+  if (!html.includes('<!-- editorial:')) return html;
   const sections = new Map();
-  // Current issue stories lead their sections; other articles fill sections the issue skips.
-  const candidates = [
-    ...(currentIssue?.stories ?? []).map(({ article }) => article),
-    ...articles.toSorted(newestFirst),
-  ];
-  for (const article of candidates) {
-    if (!sections.has(article.section.slug)) sections.set(article.section.slug, article);
+  if (html.includes('<!-- editorial:section-')) {
+    // Current issue stories lead their sections; other articles fill sections the issue skips.
+    const candidates = [
+      ...(currentIssue?.stories ?? []).map(({ article }) => article),
+      ...articles.toSorted(newestFirst),
+    ];
+    for (const article of candidates) {
+      if (!sections.has(article.section.slug)) sections.set(article.section.slug, article);
+    }
   }
   const slots = {
     'hero-issue':
