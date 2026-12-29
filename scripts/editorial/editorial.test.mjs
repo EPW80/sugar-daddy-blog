@@ -41,10 +41,26 @@ test('the import is resumable and preserves existing editor changes', async (t) 
     _id: documents[0]._id.slice('drafts.'.length),
     title: 'Edited section',
   };
-  const stored = new Map([[original._id, original]]);
+  const unrelated = { _id: 'other-article', _type: 'article', slug: { current: 'other-story' } };
+  const stored = new Map([
+    [original._id, original],
+    [unrelated._id, unrelated],
+  ]);
+  let commits = 0;
   const client = {
     datasets: { list: async () => [{ name: 'editorial-test', aclMode: 'private' }] },
-    fetch: async () => [...stored.values()],
+    fetch: async (query, { ids, types, slugs }) => {
+      assert.match(query, /_id in \$ids \|\| \(_type in \$types && slug\.current in \$slugs\)/);
+      assert.equal(ids.length, documents.length * 2);
+      assert.ok(ids.includes(original._id));
+      assert.ok(ids.includes(documents[0]._id));
+      assert.deepEqual(types, ['section', 'article', 'issue']);
+      assert.ok(!slugs.includes(unrelated.slug.current));
+      return [...stored.values()].filter(
+        (doc) =>
+          ids.includes(doc._id) || (types.includes(doc._type) && slugs.includes(doc.slug?.current)),
+      );
+    },
     transaction() {
       const pending = [];
       return {
@@ -53,6 +69,7 @@ test('the import is resumable and preserves existing editor changes', async (t) 
           return this;
         },
         async commit() {
+          commits += 1;
           for (const doc of pending) if (!stored.has(doc._id)) stored.set(doc._id, doc);
         },
       };
@@ -61,6 +78,12 @@ test('the import is resumable and preserves existing editor changes', async (t) 
   assert.deepEqual(await importDrafts(client, documents), { imported: 8, existing: 1 });
   assert.deepEqual(await importDrafts(client, documents), { imported: 0, existing: 9 });
   assert.equal(stored.get(original._id).title, 'Edited section');
+  stored.set('conflicting-section', { ...original, _id: 'conflicting-section' });
+  await assert.rejects(importDrafts(client, documents), /already uses the identity or slug/);
+  stored.delete('conflicting-section');
+  stored.set(original._id, { ...original, _type: 'other', slug: undefined });
+  await assert.rejects(importDrafts(client, documents), /already uses the identity or slug/);
+  assert.equal(commits, 1);
   client.datasets.list = async () => [{ name: 'editorial-test', aclMode: 'public' }];
   await assert.rejects(importDrafts(client, documents), /must be private/);
 });
