@@ -269,7 +269,8 @@ scratch dataset, then run `npm run editorial:import -- --apply`. Re-run it and e
 documents. A clone needs the pinned source commit in its Git history. Use `--output` with a new
 private filename to inspect the converted document bodies if needed. Repeat for the intended
 editorial dataset once the import is approved. The importer preserves existing editor changes and
-refuses identities owned by another import. Revoke the write credential when finished.
+checks incoming IDs and type-and-slug pairs for collisions before creating drafts. Revoke the
+write credential when finished.
 
 Run `npm run editorial:seed` to validate two draft articles, one each for Daddy Issues and Sugar Coat,
 against the imported sections without contacting Sanity. Then run `npm run editorial:seed -- --apply`

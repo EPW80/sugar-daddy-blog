@@ -180,17 +180,23 @@ function mapping(documents) {
 export async function importDrafts(client, documents) {
   await assertPrivateDataset(client);
 
-  const types = ['section', 'article', 'issue'];
-  const existing = await client.fetch('*[_type in $types]{_id, _type, slug, migrationSource}', {
-    types,
-  });
+  const existing = await client.fetch(
+    '*[_id in $ids || (_type in $types && slug.current in $slugs)]{_id, _type, slug{current}, migrationSource}',
+    {
+      ids: documents.flatMap(({ _id }) => [_id, _id.replace(/^drafts\./, '')]),
+      types: [...new Set(documents.map(({ _type }) => _type))],
+      slugs: [...new Set(documents.map(({ slug }) => slug.current))],
+    },
+  );
   const found = new Set();
   for (const doc of documents) {
     const publishedId = doc._id.replace(/^drafts\./, '');
     for (const record of existing) {
       const sameId = record._id === publishedId || record._id === doc._id;
       const sameSlug = record._type === doc._type && record.slug?.current === doc.slug.current;
-      if ((sameId || sameSlug) && (!sameId || record.migrationSource !== doc.migrationSource)) {
+      const sameImport =
+        sameId && record._type === doc._type && record.migrationSource === doc.migrationSource;
+      if ((sameId || sameSlug) && !sameImport) {
         throw new Error(`A different document already uses the identity or slug for ${doc._id}.`);
       }
       if (sameId) found.add(doc._id);
