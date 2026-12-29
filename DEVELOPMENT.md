@@ -341,10 +341,10 @@ validation. See `PERFORMANCE.md` for the recorded baseline and limitations.
 
 ## Cloudflare Worker release
 
-Use Node 24.22 or newer within the Node 24 line. The Cloudflare CLI and Cloudflare Vite
-plugin are pinned to release candidates that support `cloudflare.config.ts`. The regular
-Vite build and preview still serve the static site from `dist/`. The Cloudflare build
-produces a Worker and static assets under `.cloudflare/output/v1/`.
+Use Node 24.22 or newer within the Node 24 line. The Cloudflare CLI, Cloudflare Vite plugin
+and Miniflare are pinned to exact stable versions; upgrade them together. The regular Vite
+build and preview still serve the static site from `dist/`. The Cloudflare build produces a
+Worker and static assets under `.cloudflare/output/v1/`.
 
 Verify the deployment artifact locally with signup disabled:
 
