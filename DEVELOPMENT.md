@@ -56,6 +56,9 @@ the privacy notice. Clear the setting and rebuild to turn analytics off.
 Use the Outbound Link goal grouped by destination to report app referrals. Keep
 purchase or task activity counts with the app that records them.
 
+See the [Sunday Reset launch notes](docs/SUNDAY-RESET-LAUNCH.md) for checkout,
+newsletter and reporting setup.
+
 Tests build the editorial preview in a separate directory from `dist/` with an empty
 endpoint and demo disabled. Tests that need demo explicitly call `SDSignup.init({ demo: true })`;
 API tests mock the endpoint. The runner starts its own server on port 4173 and fails
@@ -253,7 +256,11 @@ page and stylesheet, robots/sitemap presence, and missing asset and API routes. 
 headers; with `--staging` it requires `noindex` on every public page. The command exits
 nonzero if a check fails.
 
-The section menu links to the five catalog cards. Local development uses a synthetic Sanity
+The section menu links to the five catalog cards. A card with a story is one link, stretched
+over the artwork; a card without one says so and does not respond. When nothing is published, the
+`<!-- editorial:catalog-empty -->` slot points to the free checklist and sample letter, and an
+unavailable signup dialog links to the sample too. Every page repeats the same footer; a test compares them.
+Local development uses a synthetic Sanity
 fixture. Builds default to `SD_EDITORIAL_MODE=hidden`, which skips Sanity and omits editorial
 routes and entry links. Set `SD_EDITORIAL_SOURCE=fixture` explicitly for an offline preview or
 a fixture-backed published build. Deployments that include editorial content use

@@ -41,6 +41,58 @@ test('the footer leads to both project links on mobile without JavaScript', asyn
   }
 });
 
+test('the Sunday Reset offer serves a worksheet while checkout is unavailable', async ({
+  page,
+}) => {
+  await page.goto('/articles/sunday-wind-down/');
+  await page.getByRole('link', { name: 'Try the free Sunday reset checklist' }).click();
+  await expect(page.getByRole('heading', { name: 'Sunday Reset Kit' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'The Sunday wind-down' })).toBeVisible();
+  await expect(page.getByText('Checkout coming soon.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Buy the kit on Gumroad' })).toHaveCount(0);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'Download the free checklist (PDF)' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('sunday-reset-checklist.pdf');
+  expect(await download.failure()).toBeNull();
+});
+
+test('the header and unavailable signup lead to pages that exist', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/?sd_popup=0&sd_intro=0');
+  const utility = page.getByRole('navigation', { name: 'Utility' }).getByRole('link');
+  await expect(utility).toHaveText(['Issue No. 01', 'Sunday Reset Kit']);
+  for (const width of [768, 959, 960, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const link of await utility.all()) {
+      const lines = await link.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getClientRects().length;
+      });
+      expect(lines, `${width}px`).toBe(1);
+    }
+  }
+  await newsletter(page).click();
+  const close = page.getByRole('button', { name: 'Close sign-up' });
+  const sample = page.getByRole('link', { name: 'Read a sample letter' });
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(sample).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
+  await page.evaluate(() => window.SDSignup.init({ demo: true }));
+  await expect(sample).toBeHidden();
+  await page.evaluate(() => window.SDSignup.init());
+  await newsletter(page).click();
+  await sample.click();
+  await expect(page).toHaveURL(/\/inner-circle\/#sample-letter$/);
+  await expect(page.getByRole('heading', { name: 'A sample Sunday letter' })).toBeInViewport();
+});
+
 test('unconfigured production signup is unavailable without a misleading success', async ({
   page,
 }) => {
@@ -235,14 +287,21 @@ test('every enabled link and fragment resolves; catalog and footer work on mobil
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 720 });
-  for (const path of ['/', '/inner-circle/', '/issues/01/', '/editorial-standards/', '/404.html']) {
+  for (const path of [
+    '/',
+    '/inner-circle/',
+    '/issues/01/',
+    '/articles/sunday-wind-down/',
+    '/editorial-standards/',
+    '/404.html',
+  ]) {
     await page.goto(`${path}?sd_popup=0&sd_intro=0`);
     const links = await page
       .locator('a[href]')
       .evaluateAll((links) => links.map((link) => link.href));
     for (const href of new Set(links)) {
       const url = new URL(href);
-      if (!['http:', 'https:'].includes(url.protocol)) continue;
+      if (url.origin !== new URL(page.url()).origin) continue;
       const response = await page.request.get(`${url.origin}${url.pathname}`);
       expect(response.status(), href).toBe(200);
       if (url.hash) {
@@ -396,6 +455,96 @@ test('story and newsletter links are readable on every ground', async ({ page })
     await expect(page.locator('.sd-link').first()).toBeVisible();
     expect(await page.evaluate(lowContrastText, '.sd-link'), path).toEqual([]);
   }
+});
+
+const everyPage = [
+  '/?sd_popup=0&sd_intro=0',
+  '/404.html',
+  '/editorial-standards/',
+  '/inner-circle/',
+  '/privacy/',
+  '/projects/',
+  '/sunday-reset/',
+  '/terms/',
+  '/issues/01/',
+  '/articles/sunday-wind-down/',
+];
+
+test('every page has the same footer', async ({ page }) => {
+  for (const path of everyPage) {
+    await page.goto(path);
+    const footer = page.getByRole('contentinfo');
+    const links = await footer
+      .getByRole('link')
+      .evaluateAll((all) => all.map((a) => [a.textContent, a.getAttribute('href')]));
+    expect(links, path).toEqual([
+      ['Home', '/'],
+      ['Editorial standards', '/editorial-standards/'],
+      ['Projects', '/projects/'],
+      ['Sunday Reset Kit', '/sunday-reset/'],
+      ['Inner Circle newsletter', '/inner-circle/'],
+      ['Privacy', '/privacy/'],
+      ['Terms', '/terms/'],
+      ['Contact', '/privacy/#contact'],
+    ]);
+    await expect(footer).toContainText('is not medical advice');
+  }
+});
+
+test('text is readable on every page', async ({ page }) => {
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of [...everyPage, '/?sd_popup=1&sd_intro=0']) {
+      await page.goto(path);
+      expect(await page.evaluate(lowContrastText, 'body *'), `${path} ${width}`).toEqual([]);
+    }
+  }
+});
+
+test('the free checklist is the first action on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/sunday-reset/');
+  const download = page.getByRole('link', { name: 'Download the free checklist (PDF)' });
+  await expect(download).toBeInViewport({ ratio: 1 });
+  await expect(download).toHaveClass(/sd-btn--foil/);
+  await page.setViewportSize({ width: 320, height: 720 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test('reading pages share one left edge and the footer fills short pages', async ({ page }) => {
+  for (const [width, height] of [
+    [360, 800],
+    [768, 1024],
+    [1280, 900],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const path of ['/projects/', '/articles/sunday-wind-down/', '/privacy/']) {
+      await page.goto(path);
+      const edges = await page.evaluate(() =>
+        ['.sd-editorial__brand', 'h1', '.sd-footer a'].map(
+          (selector) => document.querySelector(selector).getBoundingClientRect().left,
+        ),
+      );
+      for (const edge of edges)
+        expect(Math.abs(edge - edges[0]), `${path} ${width}`).toBeLessThan(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+    for (const path of ['/projects/', '/404.html']) {
+      await page.goto(path);
+      const gap = await page.evaluate(
+        () => innerHeight - document.querySelector('.sd-footer').getBoundingClientRect().bottom,
+      );
+      expect(gap, `${path} ${width}`).toBeLessThan(1);
+    }
+  }
+});
+
+test('an article links back to its section', async ({ page }) => {
+  await page.goto('/articles/sunday-wind-down/');
+  await page.getByRole('link', { name: 'Sweet Dreams' }).click();
+  await expect(page).toHaveURL(/\/#sd-section-sweet-dreams$/);
+  await expect(page.locator('#sd-section-sweet-dreams')).toBeInViewport();
 });
 
 test('a card with a story opens it from the artwork; other cards stay inert', async ({ page }) => {

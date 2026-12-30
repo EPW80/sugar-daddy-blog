@@ -6,6 +6,13 @@ function link(record, label = record.title, css = '') {
   return `<a${css ? ` class="${css}"` : ''} href="${record.path}">${escapeHtml(label)}</a>`;
 }
 
+const longDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+
+// Content validation guarantees YYYY-MM-DD, which parses as UTC.
+function time(date) {
+  return `<time datetime="${date}">${longDate.format(new Date(date))}</time>`;
+}
+
 function notes(title, id, html) {
   return `<section class="sd-editorial__notes" aria-labelledby="${id}">
     <h2 id="${id}">${title}</h2>
@@ -18,7 +25,7 @@ function publication(record, mode) {
     return '<p class="sd-editorial__byline" data-editorial-draft>Editorial draft</p>';
   }
   if (!record.publicationDate) return '';
-  return `<p class="sd-editorial__byline">Published <time datetime="${record.publicationDate}">${record.publicationDate}</time></p>`;
+  return `<p class="sd-editorial__byline">Published ${time(record.publicationDate)}</p>`;
 }
 
 function renderArticle(record, manifest, issue, mode) {
@@ -32,17 +39,15 @@ function renderArticle(record, manifest, issue, mode) {
     )
     .join('\n');
   const reviewer = record.reviewer
-    ? `<p class="sd-editorial__byline">Reviewed by ${escapeHtml(record.reviewer.name)}, ${escapeHtml(record.reviewer.credentials)} on <time datetime="${record.reviewer.reviewedAt}">${record.reviewer.reviewedAt}</time></p>`
+    ? `<p class="sd-editorial__byline">Reviewed by ${escapeHtml(record.reviewer.name)}, ${escapeHtml(record.reviewer.credentials)} on ${time(record.reviewer.reviewedAt)}</p>`
     : '';
   const corrections = record.corrections
-    .map(
-      ({ date, note }) => `<li><time datetime="${date}">${date}</time> · ${escapeHtml(note)}</li>`,
-    )
+    .map(({ date, note }) => `<li>${time(date)} · ${escapeHtml(note)}</li>`)
     .join('\n');
   const byline = escapeHtml(record.byline);
   return `<article>
     <header class="sd-editorial__heading">
-      <p class="sd-editorial__label">${escapeHtml(record.section.title)}${issue ? ` · ${link(issue)}` : ''}</p>
+      <p class="sd-editorial__label"><a href="/#sd-section-${record.section.slug}">${escapeHtml(record.section.title)}</a>${issue ? ` · ${link(issue)}` : ''}</p>
       <h1>${escapeHtml(record.title)}</h1>
       <p class="sd-editorial__dek">${escapeHtml(record.dek)}</p>
       <p class="sd-editorial__byline">By ${record.byline === 'Sugar Daddy Editorial' ? `<a href="/editorial-standards/#editors">${byline}</a>` : byline}</p>
@@ -50,6 +55,7 @@ function renderArticle(record, manifest, issue, mode) {
       ${reviewer}
     </header>
     <div class="sd-editorial__body">${record.bodyHtml}</div>
+    ${record.slug === 'sunday-wind-down' ? '<p><a class="sd-link" href="/sunday-reset/">Try the free Sunday reset checklist</a></p>' : ''}
     ${notes('Sources', 'sources', `<ul>${sources}</ul>`)}
     ${corrections ? notes('Corrections', 'corrections', `<ul>${corrections}</ul>`) : ''}
   </article>
@@ -120,8 +126,9 @@ export function renderPage(record, manifest, mode) {
   <footer class="sd-footer sd-pin">
     <nav aria-label="Footer">
       <a href="/">Home</a>
-      <a href="/editorial-standards/">Editorial standards and corrections</a>
+      <a href="/editorial-standards/">Editorial standards</a>
       <a href="/projects/">Projects</a>
+      <a href="/sunday-reset/">Sunday Reset Kit</a>
       <a href="/inner-circle/">Inner Circle newsletter</a>
       <a href="/privacy/">Privacy</a>
       <a href="/terms/">Terms</a>
@@ -160,6 +167,11 @@ export function renderEntryLinks(html, { currentIssue, sampleIssue, articles = [
     'hero-issue':
       currentIssue && link(currentIssue, `Read ${currentIssue.title}`, 'sd-btn sd-btn--ghost'),
     'masthead-issue': currentIssue && link(currentIssue),
+    // Before anything is published, every section card is empty. Offer what already exists.
+    'catalog-empty':
+      !currentIssue &&
+      !articles.length &&
+      '<p class="sd-catalog__empty">First stories are on the way. Start with the <a href="/sunday-reset/">free Sunday checklist</a> or <a href="/inner-circle/#sample-letter">read a sample letter</a>.</p>',
     'sample-issue': sampleIssue && link(sampleIssue, `Read ${sampleIssue.title}`, 'sd-link'),
     'sample-story':
       sampleIssue &&
