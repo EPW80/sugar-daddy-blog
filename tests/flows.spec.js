@@ -287,14 +287,21 @@ test('every enabled link and fragment resolves; catalog and footer work on mobil
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 720 });
-  for (const path of ['/', '/inner-circle/', '/issues/01/', '/editorial-standards/', '/404.html']) {
+  for (const path of [
+    '/',
+    '/inner-circle/',
+    '/issues/01/',
+    '/articles/sunday-wind-down/',
+    '/editorial-standards/',
+    '/404.html',
+  ]) {
     await page.goto(`${path}?sd_popup=0&sd_intro=0`);
     const links = await page
       .locator('a[href]')
       .evaluateAll((links) => links.map((link) => link.href));
     for (const href of new Set(links)) {
       const url = new URL(href);
-      if (!['http:', 'https:'].includes(url.protocol)) continue;
+      if (url.origin !== new URL(page.url()).origin) continue;
       const response = await page.request.get(`${url.origin}${url.pathname}`);
       expect(response.status(), href).toBe(200);
       if (url.hash) {
@@ -448,6 +455,76 @@ test('story and newsletter links are readable on every ground', async ({ page })
     await expect(page.locator('.sd-link').first()).toBeVisible();
     expect(await page.evaluate(lowContrastText, '.sd-link'), path).toEqual([]);
   }
+});
+
+const footerPages = [
+  '/?sd_popup=0&sd_intro=0',
+  '/404.html',
+  '/editorial-standards/',
+  '/inner-circle/',
+  '/privacy/',
+  '/projects/',
+  '/sunday-reset/',
+  '/terms/',
+  '/issues/01/',
+  '/articles/sunday-wind-down/',
+];
+
+test('every page has the same footer', async ({ page }) => {
+  for (const path of footerPages) {
+    await page.goto(path);
+    const footer = page.getByRole('contentinfo');
+    const links = await footer
+      .getByRole('link')
+      .evaluateAll((all) => all.map((a) => [a.textContent, a.getAttribute('href')]));
+    expect(links, path).toEqual([
+      ['Home', '/'],
+      ['Editorial standards', '/editorial-standards/'],
+      ['Projects', '/projects/'],
+      ['Sunday Reset Kit', '/sunday-reset/'],
+      ['Inner Circle newsletter', '/inner-circle/'],
+      ['Privacy', '/privacy/'],
+      ['Terms', '/terms/'],
+      ['Contact', '/privacy/#contact'],
+    ]);
+    await expect(footer).toContainText('is not medical advice');
+  }
+});
+
+test('reading pages share one left edge and the footer fills short pages', async ({ page }) => {
+  for (const [width, height] of [
+    [360, 800],
+    [768, 1024],
+    [1280, 900],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const path of ['/projects/', '/articles/sunday-wind-down/', '/privacy/']) {
+      await page.goto(path);
+      const edges = await page.evaluate(() =>
+        ['.sd-editorial__brand', 'h1', '.sd-footer a'].map(
+          (selector) => document.querySelector(selector).getBoundingClientRect().left,
+        ),
+      );
+      for (const edge of edges)
+        expect(Math.abs(edge - edges[0]), `${path} ${width}`).toBeLessThan(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+    for (const path of ['/projects/', '/404.html']) {
+      await page.goto(path);
+      const gap = await page.evaluate(
+        () => innerHeight - document.querySelector('.sd-footer').getBoundingClientRect().bottom,
+      );
+      expect(gap, `${path} ${width}`).toBeLessThan(1);
+    }
+  }
+});
+
+test('an article links back to its section', async ({ page }) => {
+  await page.goto('/articles/sunday-wind-down/');
+  await page.getByRole('link', { name: 'Sweet Dreams' }).click();
+  await expect(page).toHaveURL(/\/#sd-section-sweet-dreams$/);
+  await expect(page.locator('#sd-section-sweet-dreams')).toBeInViewport();
 });
 
 test('a card with a story opens it from the artwork; other cards stay inert', async ({ page }) => {

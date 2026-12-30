@@ -13,7 +13,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0 1.5rem;
-  max-width: 58rem;
+  max-width: 48rem;
   margin-inline: auto;
   padding: 0.75rem clamp(1rem, 5vw, 2rem);
 }
@@ -35,6 +35,15 @@
   max-width: 48rem;
   margin-inline: auto;
   padding: clamp(2.5rem, 8vw, 5.5rem) clamp(1rem, 5vw, 2rem);
+}
+
+/* Share the reading column's left edge with the masthead and footer. */
+.sd-editorial__main {
+  width: 100%;
+}
+
+.sd-editorial .sd-footer {
+  padding-inline: max(clamp(1rem, 5vw, 2rem), calc((100% - 48rem) / 2 + 2rem));
 }
 
 .sd-editorial__heading {
