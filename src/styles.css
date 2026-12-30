@@ -142,6 +142,15 @@ body.sd-scroll-lock {
 .sd-btn--ghost:hover {
   border-color: var(--sd-color-champagne-200);
 }
+/* Secondary button for light grounds. */
+.sd-btn--outline {
+  border: 1px solid var(--sd-color-copper-700);
+  color: var(--sd-color-copper-700);
+}
+.sd-btn--outline:hover {
+  border-color: var(--sd-color-text-on-light);
+  color: var(--sd-color-text-on-light);
+}
 .sd-link {
   font: var(--sd-weight-semibold) var(--sd-text-label) / 1 var(--sd-font-label);
   letter-spacing: var(--sd-tracking-label);

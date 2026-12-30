@@ -235,7 +235,7 @@ Pass `onEvent(name, props)` to `SDSignup.init` and forward to your analytics too
 | **≥1200px** (desktop) | As designed. Section nav centered; catalog has 5 columns. |
 | **960–1199px** | Section nav left-aligned and scrolls horizontally with snapping. Catalog has 3 columns (rows of 3 + 2). |
 | **768–959px** (tablet) | Hero stacks: copy first, then the artwork at 16:10. Modal drops its art panel and becomes a single 560px column. |
-| **<768px** (mobile) | Announcement bar shows only "◆ Request entry". Header shows only the centered brand lockup; the utility links and Subscribe are hidden (the announcement bar covers sign-up; Search and Ask Daddy move to the footer or menu, §12). Wordmark tracking tightens to .14em. Hero CTA becomes full width. Crest shrinks to 84px. Catalog has 2 columns. **Modal is a bottom sheet**: full width, max 88dvh, no perks list, input and button stacked, safe-area padding at the bottom. |
+| **<768px** (mobile) | Announcement bar shows only "◆ Request entry". Header shows only the centered brand lockup; the utility links and Subscribe are hidden (the announcement bar covers sign-up; the footer covers the utility links, §12). Wordmark tracking tightens to .14em. Hero CTA becomes full width. Crest shrinks to 84px. Catalog has 2 columns. **Modal is a bottom sheet**: full width, max 88dvh, no perks list, input and button stacked, safe-area padding at the bottom. |
 | **<420px** | Catalog has 1 column with images at 16:10. |
 
 Mobile type sizes come from the `clamp()` tokens, so nothing needs separate size overrides beyond the ones listed above.
@@ -321,11 +321,11 @@ These share every token and component above. Only the differences are listed.
 ## 12. Open questions / not yet designed
 
 1. **Photography.** The SVG artwork is placeholder. The brief for real photos: dark, low-key still lifes and portraits in oxblood and brass light (a barbell on a leather bench, a whiskey-colored glass, a straight razor). Keep the inset gold frame on every image.
-2. **Footer.** Implemented baseline: Home, Editorial standards, Inner Circle, Privacy, Terms,
-   Contact and the medical disclaimer. Still open: About, social links, and any legal entity
+2. **Footer.** Implemented baseline: Home, Editorial standards, Projects, Sunday Reset Kit, Inner Circle,
+   Privacy, Terms, Contact and the medical disclaimer. Still open: About, social links, and any legal entity
    details the privacy notice needs. The privacy and terms pages currently use placeholder
    `@sugardaddy.example` addresses; replace them with monitored inboxes before launch.
-3. **Mobile menu.** On mobile the header hides Search and Ask Daddy. Decide between a hamburger menu and moving them to the footer.
+3. **Mobile menu.** The header links to the current issue and Sunday Reset Kit until Search and Ask Daddy exist. Mobile hides these links; the footer and hero cover them. Decide whether a menu is needed once there are more destinations.
 4. **Hero pager.** It's static. Is the hero a rotating carousel of 5 cover stories, or a single story? If it rotates, it needs pause controls (WCAG 2.2.2) and must not auto-advance while the modal is open.
 5. **Email service and consent.** Mailchimp is implemented with double opt-in, source and
    consent merge fields, and a rate-limited Worker. Legal still needs to approve the consent

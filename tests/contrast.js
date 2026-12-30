@@ -1,4 +1,5 @@
 // Runs in the page. Returns visible elements whose own text falls below WCAG AA on a solid ground.
+// Skips decorative text, disabled controls (exempt in WCAG) and text on or filled by a gradient.
 export function lowContrastText(selector) {
   const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const rgba = (color) => {
@@ -30,8 +31,11 @@ export function lowContrastText(selector) {
       .join(' ')
       .trim();
     if (!text || !element.getClientRects().length) continue;
+    if (element.closest('[aria-hidden="true"], fieldset:disabled')) continue;
+    const style = getComputedStyle(element);
+    if (style.backgroundImage !== 'none' && rgba(style.backgroundColor)[3] < 0.95) continue;
     const back = ground(element);
-    const [red, green, blue, alpha] = rgba(getComputedStyle(element).color);
+    const [red, green, blue, alpha] = rgba(style.color);
     const front = [red, green, blue].map((value, i) => value * alpha + back[i] * (1 - alpha));
     const [dark, light] = [luminance(front), luminance(back)].sort((a, b) => a - b);
     const ratio = (light + 0.05) / (dark + 0.05);
