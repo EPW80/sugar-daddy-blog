@@ -129,6 +129,13 @@
   text-underline-offset: 0.18em;
 }
 
+/* These links are already underlined here. */
+.sd-editorial__main .sd-link,
+.sd-sample-letter .sd-link {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
 .sd-editorial__main :focus-visible,
 .sd-sample-letter :focus-visible {
   outline-color: var(--sd-color-copper-700);
