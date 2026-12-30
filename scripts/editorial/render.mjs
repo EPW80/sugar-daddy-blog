@@ -161,6 +161,11 @@ export function renderEntryLinks(html, { currentIssue, sampleIssue, articles = [
     'hero-issue':
       currentIssue && link(currentIssue, `Read ${currentIssue.title}`, 'sd-btn sd-btn--ghost'),
     'masthead-issue': currentIssue && link(currentIssue),
+    // Before anything is published, every section card is empty. Offer what already exists.
+    'catalog-empty':
+      !currentIssue &&
+      !articles.length &&
+      '<p class="sd-catalog__empty">First stories are on the way. Start with the <a href="/sunday-reset/">free Sunday checklist</a> or <a href="/inner-circle/#sample-letter">read a sample letter</a>.</p>',
     'sample-issue': sampleIssue && link(sampleIssue, `Read ${sampleIssue.title}`, 'sd-link'),
     'sample-story':
       sampleIssue &&

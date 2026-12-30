@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { lowContrastText } from './contrast.js';
 
 const newsletter = (page) =>
   page.locator('.sd-announce').getByRole('link', { name: 'Inner Circle newsletter' });
@@ -55,6 +56,41 @@ test('the Sunday Reset offer serves a worksheet while checkout is unavailable', 
   ]);
   expect(download.suggestedFilename()).toBe('sunday-reset-checklist.pdf');
   expect(await download.failure()).toBeNull();
+});
+
+test('the header and unavailable signup lead to pages that exist', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/?sd_popup=0&sd_intro=0');
+  const utility = page.getByRole('navigation', { name: 'Utility' }).getByRole('link');
+  await expect(utility).toHaveText(['Issue No. 01', 'Sunday Reset Kit']);
+  for (const width of [768, 959, 960, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const link of await utility.all()) {
+      const lines = await link.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getClientRects().length;
+      });
+      expect(lines, `${width}px`).toBe(1);
+    }
+  }
+  await newsletter(page).click();
+  const close = page.getByRole('button', { name: 'Close sign-up' });
+  const sample = page.getByRole('link', { name: 'Read a sample letter' });
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(sample).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
+  await page.evaluate(() => window.SDSignup.init({ demo: true }));
+  await expect(sample).toBeHidden();
+  await page.evaluate(() => window.SDSignup.init());
+  await newsletter(page).click();
+  await sample.click();
+  await expect(page).toHaveURL(/\/inner-circle\/#sample-letter$/);
+  await expect(page.getByRole('heading', { name: 'A sample Sunday letter' })).toBeInViewport();
 });
 
 test('unconfigured production signup is unavailable without a misleading success', async ({
@@ -398,6 +434,48 @@ test('Issue No. 01 is readable at 320px and connects articles to the sample lett
   await page.getByRole('link', { name: 'Get the Sunday letter' }).click();
   await expect(page.getByRole('heading', { name: 'A sample Sunday letter' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test('story and newsletter links are readable on every ground', async ({ page }) => {
+  for (const path of [
+    '/?sd_popup=0&sd_intro=0',
+    '/issues/01/',
+    '/articles/sunday-wind-down/',
+    '/inner-circle/',
+    '/404.html',
+  ]) {
+    await page.goto(path);
+    await expect(page.locator('.sd-link').first()).toBeVisible();
+    expect(await page.evaluate(lowContrastText, '.sd-link'), path).toEqual([]);
+  }
+});
+
+test('a card with a story opens it from the artwork; other cards stay inert', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?sd_popup=0&sd_intro=0');
+  const empty = page.locator('#sd-section-daddy-issues');
+  await empty.locator('img').click();
+  await expect(page).toHaveURL(/\/\?sd_popup=0&sd_intro=0$/);
+  await expect(empty.locator('img')).toHaveCSS('transform', 'none');
+
+  const card = page.locator('#sd-section-raw-sugar');
+  const link = card.getByRole('link', { name: 'Read the training story' });
+  await link.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(link).toBeFocused();
+  await expect(link).toHaveCSS('outline-style', 'solid');
+  // Reduced motion keeps the colour change and drops the lift.
+  await card.hover();
+  await expect(card.locator('.sd-card__title')).toHaveCSS('color', 'rgb(142, 74, 31)');
+  await expect(card.locator('img')).toHaveCSS('transform', 'none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(card.locator('img')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, -4)');
+
+  const box = await card.locator('img').boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page).toHaveURL(/\/articles\/training-on-a-busy-week\/$/);
 });
 
 test.describe('static editorial browsing', () => {

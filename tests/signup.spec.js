@@ -233,6 +233,7 @@ test('a disabled endpoint shows the unavailable state and stops retrying', async
   await page.getByLabel('Email address').fill(email);
   await submit(page).click();
   await expect(page.locator('[data-signup-status]')).toHaveText('Sign-up coming soon');
+  await expect(page.getByRole('link', { name: 'Read a sample letter' })).toBeVisible();
   await expect(page.getByLabel('Email address')).toBeDisabled();
   await expect(submit(page)).toBeDisabled();
   expect(await page.evaluate(() => localStorage.getItem('sd_signup_v1'))).toBeNull();
@@ -275,6 +276,30 @@ test('a previously removed address gets a truthful message, not success', async 
   await expect(page.getByRole('heading', { name: 'Join the Inner Circle' })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('sd_signup_v1'))).toBeNull();
 });
+
+for (const path of ['/?sd_popup=0&sd_intro=0', '/inner-circle/']) {
+  test(`the rejoin message links to contact details by keyboard on ${path}`, async ({ page }) => {
+    await page.route('**/api/subscribe', (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: '{"error":"Resubscribe required","code":"resubscribe_required"}',
+      }),
+    );
+    await page.goto(path);
+    await page.evaluate(() => window.SDSignup.init({ endpoint: '/api/subscribe' }));
+    if (path.startsWith('/?')) await trigger(page).click();
+    await page.getByLabel('Email address').fill(email);
+    await submit(page).click();
+    const contact = page.getByRole('alert').getByRole('link', { name: 'Contact us' });
+    await expect(contact).toBeVisible();
+    await submit(page).focus();
+    await page.keyboard.press('Tab');
+    await expect(contact).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/privacy\/#contact$/);
+  });
+}
 
 test('network failures let the reader retry', async ({ page }) => {
   await page.route('**/api/newsletter/subscribe', (route) => route.abort());
