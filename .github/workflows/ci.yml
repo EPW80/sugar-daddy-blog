@@ -272,8 +272,17 @@ jobs:
           if [[ "$SD_SIGNUP_ENABLED" == true ]]; then
             smoke_args+=(--signup-enabled)
           fi
-          if ! npm run smoke:routes -- "${smoke_args[@]}" > "$RUNNER_TEMP/live-smoke.log" 2>&1; then
-            echo "::error::The live staging deployment failed route or access smoke tests."
-            exit 1
+          # A new version can take a few seconds to reach every edge location.
+          for attempt in 1 2 3 4 5 6; do
+            if npm run smoke:routes -- "${smoke_args[@]}" > "$RUNNER_TEMP/live-smoke.log" 2>&1; then
+              echo "Live staging route checks passed on attempt $attempt."
+              exit 0
+            fi
+            if [[ "$attempt" != 6 ]]; then sleep 10; fi
+          done
+          # Preview output can quote private drafts, so print it only when editorial is hidden.
+          if [[ "$SD_EDITORIAL_MODE" == hidden ]]; then
+            tail -n 40 "$RUNNER_TEMP/live-smoke.log"
           fi
-          echo "Live staging route checks passed."
+          echo "::error::The live staging deployment failed route or access smoke tests."
+          exit 1
