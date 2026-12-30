@@ -101,6 +101,13 @@
   font-weight: 600;
 }
 
+.sd-reset-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--sd-line-double-on-light);
+}
+
 .sd-editorial__body h2,
 .sd-editorial__notes h2,
 .sd-issue__story h2 {

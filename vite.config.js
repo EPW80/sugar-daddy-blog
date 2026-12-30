@@ -82,6 +82,7 @@ const sitePages = {
   'index.html': '/',
   'inner-circle/index.html': '/inner-circle/',
   'projects/index.html': '/projects/',
+  'sunday-reset/index.html': '/sunday-reset/',
   'editorial-standards/index.html': '/editorial-standards/',
   'privacy/index.html': '/privacy/',
   'terms/index.html': '/terms/',
@@ -93,7 +94,7 @@ function escapeAttribute(value) {
   return value.replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
-function siteMetadata({ pages, siteUrl, staging, editorialMode, projectsAnalytics }) {
+function siteMetadata({ pages, siteUrl, staging, editorialMode, projectsAnalytics, checkout }) {
   let root = process.cwd();
   return {
     name: 'sugar-daddy-site-metadata',
@@ -126,6 +127,27 @@ function siteMetadata({ pages, siteUrl, staging, editorialMode, projectsAnalytic
           projectsAnalytics
             ? '<p>We use Plausible Analytics on Projects to count page visits and clicks to the apps. We use aggregate reports to see which links readers use. Newsletter data is handled separately.</p>'
             : '',
+        );
+        html = html.replace(
+          '<!-- launch:sunday-reset-privacy -->',
+          checkout
+            ? '<p>Gumroad hosts checkout for the Sunday Reset Kit and handles payment and download delivery under its <a href="https://gumroad.com/privacy">privacy policy</a>. Buying the kit does not subscribe you to Inner Circle.</p>'
+            : '',
+        );
+      }
+      if (path === '/sunday-reset/') {
+        html = html.replace(
+          '<!-- launch:sunday-wind-down -->',
+          [...pages.values()].includes('/articles/sunday-wind-down/')
+            ? '<p>Read <a href="/articles/sunday-wind-down/">The Sunday wind-down</a> for a way to put the checklist to use.</p>'
+            : '',
+        );
+        html = html.replace(
+          '<!-- launch:sunday-reset-checkout -->',
+          checkout
+            ? `<p><a class="sd-project__link" href="${escapeAttribute(checkout.href)}">Buy the kit on Gumroad</a></p>
+      <p>Gumroad handles payment and sends the download. For help with an order, reply to your Gumroad receipt.</p>`
+            : '<p>Checkout coming soon. The free checklist is available now.</p>',
         );
       }
       const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? 'Sugar Daddy';
@@ -232,6 +254,16 @@ function signupBuildDefines(cloudflareBuild) {
 
 export default defineConfig(async ({ command, mode, isPreview }) => {
   const building = command === 'build';
+  const product = building ? (process.env.SD_SUNDAY_RESET_GUMROAD_URL?.trim() ?? '') : '';
+  const checkout = product ? URL.parse(product) : null;
+  if (product) {
+    if (!checkout || !/^https:\/\/[a-z\d-]+\.gumroad\.com\/l\/[\w-]+\/?$/i.test(product)) {
+      throw new Error('Set SD_SUNDAY_RESET_GUMROAD_URL to the bare Gumroad product URL.');
+    }
+    checkout.searchParams.set('utm_source', 'sugar_daddy');
+    checkout.searchParams.set('utm_medium', 'referral');
+    checkout.searchParams.set('utm_campaign', 'sunday_reset');
+  }
   const projectsAnalytics = building
     ? (process.env.SD_PROJECTS_PLAUSIBLE_SCRIPT?.trim() ?? '')
     : '';
@@ -300,6 +332,7 @@ export default defineConfig(async ({ command, mode, isPreview }) => {
         staging,
         editorialMode,
         projectsAnalytics,
+        checkout,
       }),
     ],
     environments: {

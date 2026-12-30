@@ -50,6 +50,7 @@ function renderArticle(record, manifest, issue, mode) {
       ${reviewer}
     </header>
     <div class="sd-editorial__body">${record.bodyHtml}</div>
+    ${record.slug === 'sunday-wind-down' ? '<p><a class="sd-link" href="/sunday-reset/">Try the free Sunday reset checklist</a></p>' : ''}
     ${notes('Sources', 'sources', `<ul>${sources}</ul>`)}
     ${corrections ? notes('Corrections', 'corrections', `<ul>${corrections}</ul>`) : ''}
   </article>
