@@ -62,6 +62,15 @@ async function main() {
   const home = await expectStatus('/', 200);
   const homeHtml = await home.text();
   assert.match(homeHtml, /A little more discipline/, 'Homepage content is missing');
+  assert.match(homeHtml, /href="\/projects\/">Projects<\/a>/);
+  const projects = await expectStatus('/projects/', 200);
+  const projectsHtml = await projects.text();
+  assert.match(projectsHtml, /<h1>Projects<\/h1>/);
+  assert.match(
+    projectsHtml,
+    /decentralized-todo-app-frontend\.vercel\.app\/\?utm_source=sugar_daddy/,
+  );
+  assert.match(projectsHtml, /moltenpour\.fly\.dev\/\?utm_source=sugar_daddy/);
   const signup = await expectStatus('/inner-circle/', 200);
   const signupHtml = await signup.text();
   assert.match(signupHtml, /id="sd-signup-email"/, 'Inner Circle form is missing');
@@ -81,6 +90,7 @@ async function main() {
     const sitemap = await expectStatus('/sitemap.xml', 200, 'application/xml');
     sitemapText = await sitemap.text();
     assert.match(sitemapText, /<urlset\b/);
+    assert.ok(sitemapText.includes('/projects/</loc>'), 'Projects is missing from the sitemap');
   }
   if (staging || editorial === 'preview') {
     assert.match(robotsText, /^Disallow: \/$/m);
@@ -90,6 +100,7 @@ async function main() {
     for (const [path, html] of [
       ['/', homeHtml],
       ['/inner-circle/', signupHtml],
+      ['/projects/', projectsHtml],
       ['/editorial-standards/', standardsHtml],
       ['/privacy/', privacyHtml],
       ['/terms/', termsHtml],
@@ -104,6 +115,7 @@ async function main() {
     assert.match(path, /^\/(issues|articles)\/[a-z0-9-]+\/$/);
     const page = await expectStatus(path, 200);
     const html = await page.text();
+    assert.match(html, /href="\/projects\/">Projects<\/a>/);
     const heading = /<h1>([^<]*)<\/h1>/.exec(html)?.[1];
     assert.ok(heading, `${path} heading is missing`);
     const rawHeading = parseFragment(heading).childNodes[0]?.value;

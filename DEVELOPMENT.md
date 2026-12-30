@@ -43,6 +43,19 @@ npm run perf                           # isolated mobile benchmark, traces, scre
 npm run perf:check                     # same benchmark; fails on a budget regression
 ```
 
+### Projects analytics
+
+The Projects links use `utm_source=sugar_daddy`, `utm_medium=referral`,
+`utm_campaign=projects`, and a separate `utm_content` for each app. To enable
+Plausible after review, turn on outbound link measurement in the Plausible site
+settings and export its site script URL as `SD_PROJECTS_PLAUSIBLE_SCRIPT` when
+building. Use a separate site configuration for analytics testing in staging.
+The script runs only on `/projects/`; the same setting adds the disclosure to
+the privacy notice. Clear the setting and rebuild to turn analytics off.
+
+Use the Outbound Link goal grouped by destination to report app referrals. Keep
+purchase or task activity counts with the app that records them.
+
 Tests build the editorial preview in a separate directory from `dist/` with an empty
 endpoint and demo disabled. Tests that need demo explicitly call `SDSignup.init({ demo: true })`;
 API tests mock the endpoint. The runner starts its own server on port 4173 and fails

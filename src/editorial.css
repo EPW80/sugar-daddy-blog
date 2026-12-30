@@ -71,6 +71,36 @@
   line-height: 1.65;
 }
 
+.sd-projects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+
+.sd-project {
+  display: grid;
+  align-content: start;
+  padding: clamp(1.125rem, 4vw, 1.75rem);
+  border: 1px solid var(--sd-line-double-on-light);
+}
+
+.sd-project h2 {
+  margin: 0;
+  font: 500 clamp(1.45rem, 4vw, 1.95rem) / 1.15 var(--sd-font-display);
+}
+
+.sd-project p {
+  margin-block: 0.75rem 0.5rem;
+}
+
+.sd-project__link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  font-weight: 600;
+}
+
 .sd-editorial__body h2,
 .sd-editorial__notes h2,
 .sd-issue__story h2 {
