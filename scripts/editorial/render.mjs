@@ -121,6 +121,7 @@ export function renderPage(record, manifest, mode) {
     <nav aria-label="Footer">
       <a href="/">Home</a>
       <a href="/editorial-standards/">Editorial standards and corrections</a>
+      <a href="/projects/">Projects</a>
       <a href="/inner-circle/">Inner Circle newsletter</a>
       <a href="/privacy/">Privacy</a>
       <a href="/terms/">Terms</a>

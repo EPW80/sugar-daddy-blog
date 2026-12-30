@@ -81,6 +81,7 @@ function recoveryPage() {
 const sitePages = {
   'index.html': '/',
   'inner-circle/index.html': '/inner-circle/',
+  'projects/index.html': '/projects/',
   'editorial-standards/index.html': '/editorial-standards/',
   'privacy/index.html': '/privacy/',
   'terms/index.html': '/terms/',
@@ -92,7 +93,7 @@ function escapeAttribute(value) {
   return value.replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
-function siteMetadata({ pages, siteUrl, staging, editorialMode }) {
+function siteMetadata({ pages, siteUrl, staging, editorialMode, projectsAnalytics }) {
   let root = process.cwd();
   return {
     name: 'sugar-daddy-site-metadata',
@@ -102,6 +103,31 @@ function siteMetadata({ pages, siteUrl, staging, editorialMode }) {
     transformIndexHtml(html, { filename }) {
       const page = relative(root, filename).replaceAll('\\', '/');
       const path = pages.get(page);
+      if (path === '/projects/') {
+        html = html.replace(
+          '<!-- launch:projects-analytics -->',
+          projectsAnalytics
+            ? `<script>
+  window.plausible = window.plausible || function () {
+    (window.plausible.q ||= []).push(arguments);
+  };
+  window.plausible.init = window.plausible.init || function (options) {
+    window.plausible.o = options || {};
+  };
+  window.plausible.init();
+</script>
+<script async src="${projectsAnalytics}"></script>`
+            : '',
+        );
+      }
+      if (path === '/privacy/') {
+        html = html.replace(
+          '<!-- launch:projects-privacy -->',
+          projectsAnalytics
+            ? '<p>We use Plausible Analytics on Projects to count page visits and clicks to the apps. We use aggregate reports to see which links readers use. Newsletter data is handled separately.</p>'
+            : '',
+        );
+      }
       const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? 'Sugar Daddy';
       const description =
         html.match(/<meta\b[^>]*name="description"[^>]*content="([^"]*)"/i)?.[1] ?? '';
@@ -206,6 +232,15 @@ function signupBuildDefines(cloudflareBuild) {
 
 export default defineConfig(async ({ command, mode, isPreview }) => {
   const building = command === 'build';
+  const projectsAnalytics = building
+    ? (process.env.SD_PROJECTS_PLAUSIBLE_SCRIPT?.trim() ?? '')
+    : '';
+  if (
+    projectsAnalytics &&
+    !/^https:\/\/plausible\.io\/js\/pa-[\w-]+\.js$/.test(projectsAnalytics)
+  ) {
+    throw new Error('Set SD_PROJECTS_PLAUSIBLE_SCRIPT to the Plausible site script URL.');
+  }
   const cloudflareBuild = process.env.SD_CLOUDFLARE_BUILD === '1';
   const staging = mode === 'staging';
   const domain = process.env.SD_PRODUCTION_DOMAIN?.trim() ?? '';
@@ -264,6 +299,7 @@ export default defineConfig(async ({ command, mode, isPreview }) => {
         siteUrl: staging ? '' : siteUrl,
         staging,
         editorialMode,
+        projectsAnalytics,
       }),
     ],
     environments: {

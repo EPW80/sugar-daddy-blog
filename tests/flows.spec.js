@@ -5,6 +5,41 @@ const newsletter = (page) =>
 const confirmation =
   'If your address still needs confirmation, look for a link in your inbox or spam folder. Once confirmed, you’ll receive the Sunday letter.';
 
+test('the footer leads to both project links on mobile without JavaScript', async ({ browser }) => {
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 360, height: 800 },
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto('/?sd_intro=0');
+    const projects = page.getByRole('contentinfo').getByRole('link', { name: 'Projects' });
+    await projects.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
+    const todo = page.getByRole('link', { name: 'Open Decentralized Todo' });
+    const pour = page.getByRole('link', { name: 'Try a pour' });
+    for (const [link, hostname, content] of [
+      [todo, 'decentralized-todo-app-frontend.vercel.app', 'todo'],
+      [pour, 'moltenpour.fly.dev', 'molten_pour'],
+    ]) {
+      const url = new URL(await link.getAttribute('href'));
+      expect(url.hostname).toBe(hostname);
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        utm_source: 'sugar_daddy',
+        utm_medium: 'referral',
+        utm_campaign: 'projects',
+        utm_content: content,
+      });
+    }
+    await todo.focus();
+    await page.keyboard.press('Tab');
+    await expect(pour).toBeFocused();
+    await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 360);
+  } finally {
+    await context.close();
+  }
+});
+
 test('unconfigured production signup is unavailable without a misleading success', async ({
   page,
 }) => {
