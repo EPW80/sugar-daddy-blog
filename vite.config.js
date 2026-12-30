@@ -145,9 +145,9 @@ function siteMetadata({ pages, siteUrl, staging, editorialMode, projectsAnalytic
         html = html.replace(
           '<!-- launch:sunday-reset-checkout -->',
           checkout
-            ? `<p><a class="sd-project__link" href="${escapeAttribute(checkout.href)}">Buy the kit on Gumroad</a></p>
+            ? `<p><a class="sd-btn sd-btn--outline" href="${escapeAttribute(checkout.href)}">Buy the kit on Gumroad</a></p>
       <p>Gumroad handles payment and sends the download. For help with an order, reply to your Gumroad receipt.</p>`
-            : '<p>Checkout coming soon. The free checklist is available now.</p>',
+            : '<p>Checkout coming soon. The free checklist is available now. While you wait, take a look at the <a href="/inner-circle/">Inner Circle letter</a>.</p>',
         );
       }
       const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? 'Sugar Daddy';

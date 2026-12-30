@@ -457,7 +457,7 @@ test('story and newsletter links are readable on every ground', async ({ page })
   }
 });
 
-const footerPages = [
+const everyPage = [
   '/?sd_popup=0&sd_intro=0',
   '/404.html',
   '/editorial-standards/',
@@ -471,7 +471,7 @@ const footerPages = [
 ];
 
 test('every page has the same footer', async ({ page }) => {
-  for (const path of footerPages) {
+  for (const path of everyPage) {
     await page.goto(path);
     const footer = page.getByRole('contentinfo');
     const links = await footer
@@ -489,6 +489,26 @@ test('every page has the same footer', async ({ page }) => {
     ]);
     await expect(footer).toContainText('is not medical advice');
   }
+});
+
+test('text is readable on every page', async ({ page }) => {
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of [...everyPage, '/?sd_popup=1&sd_intro=0']) {
+      await page.goto(path);
+      expect(await page.evaluate(lowContrastText, 'body *'), `${path} ${width}`).toEqual([]);
+    }
+  }
+});
+
+test('the free checklist is the first action on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/sunday-reset/');
+  const download = page.getByRole('link', { name: 'Download the free checklist (PDF)' });
+  await expect(download).toBeInViewport({ ratio: 1 });
+  await expect(download).toHaveClass(/sd-btn--foil/);
+  await page.setViewportSize({ width: 320, height: 720 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
 test('reading pages share one left edge and the footer fills short pages', async ({ page }) => {

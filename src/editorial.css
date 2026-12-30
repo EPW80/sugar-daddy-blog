@@ -175,6 +175,13 @@
   text-underline-offset: 0.18em;
 }
 
+.sd-editorial__main a.sd-btn {
+  padding-block: 0.75rem;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+}
+
 /* These links are already underlined here. */
 .sd-editorial__main .sd-link,
 .sd-sample-letter .sd-link {
