@@ -366,6 +366,7 @@ test('Vite emits the appropriate HTML and metadata for all three modes', async (
     }
     if (mode === 'published') {
       assert.match(article, /Published fixture text/);
+      assert.match(article, /Published <time datetime="2026-11-29">November 29, 2026<\/time>/);
       assert.doesNotMatch(article, /Unpublished fixture edit|noindex/);
       assert.match(
         article,

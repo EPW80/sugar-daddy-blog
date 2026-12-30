@@ -873,6 +873,15 @@ body.sd-scroll-lock {
   padding: var(--sd-space-7) var(--sd-gutter);
   border-top: 1px solid var(--sd-line-gold-faint);
 }
+/* Keep the footer at the bottom of short pages. The homepage nests its own. */
+body:has(> .sd-footer) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+body:has(> .sd-footer) > main {
+  flex: 1 0 auto;
+}
 .sd-footer nav,
 .sd-not-found nav {
   display: flex;
@@ -987,6 +996,7 @@ body.sd-scroll-lock {
   opacity: 1;
   transform: none;
   max-height: none;
+  box-shadow: none;
 }
 .sd-noscript {
   padding: var(--sd-space-5) var(--sd-gutter);
