@@ -56,6 +56,8 @@ export function initSignup(options = {}, intro) {
   const changeEmail = root.querySelector('[data-signup-change-email]');
   const controls = form.querySelector('fieldset');
   const status = root.querySelector('[data-signup-status]');
+  // The dialog links to the sample; the standalone page already shows it.
+  const sample = root.querySelector('[data-signup-sample]');
   const isDemo = !cfg.endpoint && cfg.demo === true;
   const available = Boolean(cfg.endpoint) || isDemo;
   const force = new URLSearchParams(location.search).get('sd_popup');
@@ -112,6 +114,15 @@ export function initSignup(options = {}, intro) {
     else input.removeAttribute('aria-invalid');
   }
 
+  function setContactError() {
+    const [before, after] = messages.resubscribe.split('Contact us');
+    const contact = document.createElement('a');
+    contact.href = '/privacy/#contact';
+    contact.textContent = 'Contact us';
+    setError();
+    errorEl.replaceChildren(before, contact, after);
+  }
+
   function setLoading(value) {
     loading = value;
     submit.disabled = value || !available || disabledByServer;
@@ -127,6 +138,7 @@ export function initSignup(options = {}, intro) {
     setError();
     status.textContent = messages.unavailable;
     status.hidden = false;
+    if (sample) sample.hidden = false;
     document.querySelectorAll('[data-signup-availability]').forEach((label) => {
       label.hidden = false;
     });
@@ -315,7 +327,7 @@ export function initSignup(options = {}, intro) {
           const body =
             contentType === 'application/json' ? await response.json().catch(() => null) : null;
           if (body?.code === 'resubscribe_required') {
-            setError(messages.resubscribe);
+            setContactError();
             track('signup_submit_error', { message: messages.resubscribe });
             return;
           }
@@ -440,6 +452,7 @@ export function initSignup(options = {}, intro) {
       ? 'Demo sign-up. No email will be sent.'
       : '';
   status.hidden = available && !isDemo;
+  if (sample) sample.hidden = available;
   document.querySelectorAll('[data-signup-availability]').forEach((label) => {
     label.hidden = available;
   });

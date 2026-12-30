@@ -205,6 +205,9 @@ test('withdrawing a story removes its route and links, and corrections render as
     /Escaped &lt;script&gt;example/,
   );
   assert.doesNotMatch(renderEntryLinks('<!-- editorial:sample-story -->', manifest), /all three/);
+  const empty = '<!-- editorial:catalog-empty -->';
+  assert.equal(renderEntryLinks(empty, { articles: manifest.articles }), '');
+  assert.match(renderEntryLinks(empty, { articles: [] }), /href="\/sunday-reset\/"/);
 });
 
 test('Sanity-backed builds verify dataset privacy once, then run one projected fetch', async (t) => {
@@ -349,6 +352,7 @@ test('Vite emits the appropriate HTML and metadata for all three modes', async (
     assert.equal(Boolean(article && issue), mode !== 'hidden');
     assert.equal(output.has('articles/preview-only/index.html'), mode === 'preview');
     assert.equal(/href="\/issues\/01\//.test(home), mode !== 'hidden');
+    assert.equal(/First stories are on the way/.test(home), mode === 'hidden');
     assert.ok(![...output.keys()].some((path) => path.startsWith('.editorial-build/')));
     assert.doesNotMatch(
       [...output.values()].filter((value) => typeof value === 'string').join(' '),

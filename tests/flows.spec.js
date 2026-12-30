@@ -58,6 +58,41 @@ test('the Sunday Reset offer serves a worksheet while checkout is unavailable', 
   expect(await download.failure()).toBeNull();
 });
 
+test('the header and unavailable signup lead to pages that exist', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/?sd_popup=0&sd_intro=0');
+  const utility = page.getByRole('navigation', { name: 'Utility' }).getByRole('link');
+  await expect(utility).toHaveText(['Issue No. 01', 'Sunday Reset Kit']);
+  for (const width of [768, 959, 960, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const link of await utility.all()) {
+      const lines = await link.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getClientRects().length;
+      });
+      expect(lines, `${width}px`).toBe(1);
+    }
+  }
+  await newsletter(page).click();
+  const close = page.getByRole('button', { name: 'Close sign-up' });
+  const sample = page.getByRole('link', { name: 'Read a sample letter' });
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(sample).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
+  await page.evaluate(() => window.SDSignup.init({ demo: true }));
+  await expect(sample).toBeHidden();
+  await page.evaluate(() => window.SDSignup.init());
+  await newsletter(page).click();
+  await sample.click();
+  await expect(page).toHaveURL(/\/inner-circle\/#sample-letter$/);
+  await expect(page.getByRole('heading', { name: 'A sample Sunday letter' })).toBeInViewport();
+});
+
 test('unconfigured production signup is unavailable without a misleading success', async ({
   page,
 }) => {

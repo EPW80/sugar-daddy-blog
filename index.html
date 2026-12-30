@@ -119,8 +119,8 @@
 
     <header class="sd-header sd-pin" id="sd-header">
       <nav class="sd-header__utility" aria-label="Utility">
-        <span class="sd-unavailable">Search <small>Coming soon</small></span>
-        <span class="sd-unavailable">Ask Daddy <small>Coming soon</small></span>
+        <!-- editorial:masthead-issue -->
+        <a href="/sunday-reset/">Sunday Reset Kit</a>
       </nav>
       <!-- biome-ignore lint/a11y/useAnchorContent: the aria-label is the accessible name; the visual wordmark is aria-hidden -->
       <a class="sd-brand" href="/" aria-label="Sugar Daddy, home">
@@ -172,6 +172,7 @@
       <section class="sd-catalog" aria-labelledby="sd-catalog-title">
         <div class="sd-catalog__head">
           <h2 id="sd-catalog-title" tabindex="-1">The <em>sections</em></h2>
+          <!-- editorial:catalog-empty -->
         </div>
         <ul class="sd-catalog__grid">
           <li class="sd-card" id="sd-section-raw-sugar" tabindex="-1">
@@ -272,6 +273,7 @@
           </ul>
           <form class="sd-form" method="post" action="/inner-circle/" novalidate>
             <p class="sd-signup-status" data-signup-status role="status">Sign-up is still loading. If it doesn’t become available, reload this page.</p>
+            <a class="sd-link sd-form__sample" href="/inner-circle/#sample-letter" data-signup-sample hidden>Read a sample letter</a>
             <fieldset disabled>
               <input type="text" name="website" autocomplete="off" tabindex="-1" hidden>
               <label for="sd-signup-email">Email address</label>
