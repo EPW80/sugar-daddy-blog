@@ -71,6 +71,16 @@ async function main() {
     /decentralized-todo-app-frontend\.vercel\.app\/\?utm_source=sugar_daddy/,
   );
   assert.match(projectsHtml, /moltenpour\.fly\.dev\/\?utm_source=sugar_daddy/);
+  const offer = await expectStatus('/sunday-reset/', 200);
+  const offerHtml = await offer.text();
+  assert.match(offerHtml, /<h1>Sunday Reset Kit<\/h1>/);
+  const worksheet = await expectStatus(
+    '/downloads/sunday-reset-checklist.pdf',
+    200,
+    'application/pdf',
+  );
+  assert.match(worksheet.headers.get('content-type') ?? '', /^application\/pdf\b/);
+  assert.match(await worksheet.text(), /^%PDF-/);
   const signup = await expectStatus('/inner-circle/', 200);
   const signupHtml = await signup.text();
   assert.match(signupHtml, /id="sd-signup-email"/, 'Inner Circle form is missing');
@@ -91,6 +101,10 @@ async function main() {
     sitemapText = await sitemap.text();
     assert.match(sitemapText, /<urlset\b/);
     assert.ok(sitemapText.includes('/projects/</loc>'), 'Projects is missing from the sitemap');
+    assert.ok(
+      sitemapText.includes('/sunday-reset/</loc>'),
+      'Sunday Reset is missing from the sitemap',
+    );
   }
   if (staging || editorial === 'preview') {
     assert.match(robotsText, /^Disallow: \/$/m);
@@ -101,6 +115,7 @@ async function main() {
       ['/', homeHtml],
       ['/inner-circle/', signupHtml],
       ['/projects/', projectsHtml],
+      ['/sunday-reset/', offerHtml],
       ['/editorial-standards/', standardsHtml],
       ['/privacy/', privacyHtml],
       ['/terms/', termsHtml],
@@ -109,7 +124,7 @@ async function main() {
   }
 
   const allowed = new Set(editorialPages.map(({ path }) => path));
-  const entryPages = [homeHtml, signupHtml, standardsHtml];
+  const entryPages = [homeHtml, signupHtml, standardsHtml, offerHtml];
   const editorialHtml = [];
   for (const { path, title } of editorialPages) {
     assert.match(path, /^\/(issues|articles)\/[a-z0-9-]+\/$/);

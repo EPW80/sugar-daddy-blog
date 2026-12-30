@@ -40,6 +40,23 @@ test('the footer leads to both project links on mobile without JavaScript', asyn
   }
 });
 
+test('the Sunday Reset offer serves a worksheet while checkout is unavailable', async ({
+  page,
+}) => {
+  await page.goto('/articles/sunday-wind-down/');
+  await page.getByRole('link', { name: 'Try the free Sunday reset checklist' }).click();
+  await expect(page.getByRole('heading', { name: 'Sunday Reset Kit' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'The Sunday wind-down' })).toBeVisible();
+  await expect(page.getByText('Checkout coming soon.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Buy the kit on Gumroad' })).toHaveCount(0);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'Download the free checklist (PDF)' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('sunday-reset-checklist.pdf');
+  expect(await download.failure()).toBeNull();
+});
+
 test('unconfigured production signup is unavailable without a misleading success', async ({
   page,
 }) => {

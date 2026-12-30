@@ -56,6 +56,9 @@ the privacy notice. Clear the setting and rebuild to turn analytics off.
 Use the Outbound Link goal grouped by destination to report app referrals. Keep
 purchase or task activity counts with the app that records them.
 
+See the [Sunday Reset launch notes](docs/SUNDAY-RESET-LAUNCH.md) for checkout,
+newsletter and reporting setup.
+
 Tests build the editorial preview in a separate directory from `dist/` with an empty
 endpoint and demo disabled. Tests that need demo explicitly call `SDSignup.init({ demo: true })`;
 API tests mock the endpoint. The runner starts its own server on port 4173 and fails
