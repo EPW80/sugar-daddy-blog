@@ -45,9 +45,10 @@ function renderArticle(record, manifest, issue, mode) {
     .map(({ date, note }) => `<li>${time(date)} · ${escapeHtml(note)}</li>`)
     .join('\n');
   const byline = escapeHtml(record.byline);
+  const sectionHref = record.section.path ?? `/#sd-section-${record.section.slug}`;
   return `<article>
     <header class="sd-editorial__heading">
-      <p class="sd-editorial__label"><a href="/#sd-section-${record.section.slug}">${escapeHtml(record.section.title)}</a>${issue ? ` · ${link(issue)}` : ''}</p>
+      <p class="sd-editorial__label"><a href="${sectionHref}">${escapeHtml(record.section.title)}</a>${issue ? ` · ${link(issue)}` : ''}</p>
       <h1>${escapeHtml(record.title)}</h1>
       <p class="sd-editorial__dek">${escapeHtml(record.dek)}</p>
       <p class="sd-editorial__byline">By ${record.byline === 'Sugar Daddy Editorial' ? `<a href="/editorial-standards/#editors">${byline}</a>` : byline}</p>
@@ -63,19 +64,13 @@ function renderArticle(record, manifest, issue, mode) {
 }
 
 function renderIssue(issue, mode) {
-  const stories = issue.stories
-    .map(({ article, teaser }) => {
-      const cover = article === issue.lead;
-      return `<li><a href="${article.path}" class="sd-issue__story">
-      <img src="/assets/${article.section.image}" alt="" width="400" height="500"${cover ? '' : ' loading="lazy"'}>
-      <div>
-        <p class="sd-editorial__label">${escapeHtml(article.section.title)}${cover ? ' · Cover story' : ''}</p>
-        <h2>${escapeHtml(article.title)}</h2>
-        <p>${escapeHtml(teaser)}</p>
-      </div>
-    </a></li>`;
-    })
-    .join('\n');
+  const stories = storyList(
+    issue.stories.map(({ article, teaser }) => ({
+      article,
+      teaser,
+      cover: article === issue.lead,
+    })),
+  );
   return `<header class="sd-editorial__heading">
     <h1>${escapeHtml(issue.title)}</h1>
     <p class="sd-editorial__dek">${escapeHtml(issue.dek)}</p>
@@ -85,13 +80,164 @@ function renderIssue(issue, mode) {
   <p>${newsletter}</p>`;
 }
 
-export function renderPage(record, manifest, mode) {
+function storyList(items) {
+  return items
+    .map(({ article, teaser, cover, eager = cover }) => {
+      const loading = eager ? '' : ' loading="lazy"';
+      return `<li><a href="${article.path}" class="sd-issue__story">
+      <img src="/assets/${article.section.image}" alt="" width="400" height="500"${loading}>
+      <div>
+        <p class="sd-editorial__label">${escapeHtml(article.section.title)}${cover ? ' · Cover story' : ''}</p>
+        <h2>${escapeHtml(article.title)}</h2>
+        <p>${escapeHtml(teaser)}</p>
+      </div>
+    </a></li>`;
+    })
+    .join('\n');
+}
+
+function renderSection(section) {
+  const stories = section.articles.toSorted(newestFirst).map((article, index) => ({
+    article,
+    teaser: article.dek,
+    eager: index === 0,
+  }));
+  return `<header class="sd-editorial__heading">
+    <p class="sd-editorial__label">${escapeHtml(section.topics)}</p>
+    <h1>${escapeHtml(section.title)}</h1>
+    <p class="sd-editorial__dek">${escapeHtml(section.description)}</p>
+  </header>
+  <ul class="sd-issue__stories">${storyList(stories)}</ul>
+  <p>${newsletter}</p>`;
+}
+
+// JSON-LD needs absolute URLs, so it is emitted only when the build knows the site URL.
+function structuredData(record, siteUrl, issue) {
+  if (!siteUrl) return '';
+  const url = `${siteUrl}${record.path}`;
+  const home = { '@type': 'ListItem', position: 1, name: 'Sugar Daddy', item: `${siteUrl}/` };
+  const crumbs = (...items) => ({
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      home,
+      ...items.map(([name, path], index) => ({
+        '@type': 'ListItem',
+        position: index + 2,
+        name,
+        item: `${siteUrl}${path}`,
+      })),
+    ],
+  });
+  const publisher = { '@type': 'Organization', name: 'Sugar Daddy', url: `${siteUrl}/` };
+  const list = (articles) => ({
+    '@type': 'ItemList',
+    itemListElement: articles.map((article, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      url: `${siteUrl}${article.path}`,
+      name: article.title,
+    })),
+  });
+  let graph;
+  if (record._type === 'article') {
+    const section = record.section.path ? [record.section.title, record.section.path] : null;
+    const modified = [record.publicationDate, ...record.corrections.map(({ date }) => date)]
+      .filter(Boolean)
+      .sort()
+      .at(-1);
+    const page = {
+      '@type': 'WebPage',
+      '@id': url,
+      url,
+      name: record.title,
+      breadcrumb: crumbs(...(section ? [section] : []), [record.title, record.path]),
+    };
+    if (record.reviewer) {
+      page.reviewedBy = {
+        '@type': 'Person',
+        name: record.reviewer.name,
+        description: record.reviewer.credentials,
+      };
+      page.lastReviewed = record.reviewer.reviewedAt;
+    }
+    graph = [
+      page,
+      {
+        '@type': 'Article',
+        headline: record.title,
+        description: record.seo?.description || record.dek,
+        mainEntityOfPage: { '@id': url },
+        articleSection: record.section.title,
+        image: [`${siteUrl}/assets/sd-social.png`],
+        ...(record.publicationDate && { datePublished: record.publicationDate }),
+        ...(modified && { dateModified: modified }),
+        author:
+          record.byline === 'Sugar Daddy Editorial'
+            ? {
+                '@type': 'Organization',
+                name: record.byline,
+                url: `${siteUrl}/editorial-standards/`,
+              }
+            : { '@type': 'Person', name: record.byline },
+        publisher,
+        ...(issue && {
+          isPartOf: {
+            '@type': 'PublicationIssue',
+            name: issue.title,
+            url: `${siteUrl}${issue.path}`,
+          },
+        }),
+        citation: record.sources.map(({ label, url: source }) => ({
+          '@type': 'CreativeWork',
+          name: label,
+          url: source,
+        })),
+      },
+    ];
+  } else {
+    const articles =
+      record._type === 'section'
+        ? record.articles.toSorted(newestFirst)
+        : record.stories.map(({ article }) => article);
+    graph = [
+      {
+        '@type': 'CollectionPage',
+        '@id': url,
+        url,
+        name: record.title,
+        description: record._type === 'section' ? record.description : record.dek,
+        publisher,
+        breadcrumb: crumbs([record.title, record.path]),
+        mainEntity: list(articles),
+      },
+    ];
+  }
+  const json = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph });
+  // Keep user text from closing the script element.
+  return `<script type="application/ld+json">${json.replaceAll('<', '\\u003c')}</script>`;
+}
+
+export function renderPage(record, manifest, mode, siteUrl = '') {
   const article = record._type === 'article';
+  const section = record._type === 'section';
   const issue = article
     ? manifest.issues.find(({ stories }) => stories.some((story) => story.article === record))
-    : record;
-  const title = escapeHtml(`${record.title} — Sugar Daddy`);
-  const description = escapeHtml(record.seo?.description || record.dek);
+    : section
+      ? null
+      : record;
+  const title = escapeHtml(
+    section
+      ? `${record.title}: ${record.topics.toLowerCase()} — Sugar Daddy`
+      : `${record.title} — Sugar Daddy`,
+  );
+  const description = escapeHtml(
+    section ? record.description : record.seo?.description || record.dek,
+  );
+  const content = article
+    ? renderArticle(record, manifest, issue, mode)
+    : section
+      ? renderSection(record)
+      : renderIssue(record, mode);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -103,6 +249,7 @@ export function renderPage(record, manifest, mode) {
   <meta property="og:description" content="${record.seo?.ogDescription ? escapeHtml(record.seo.ogDescription) : description}">
   <meta property="og:type" content="${article ? 'article' : 'website'}">
   ${mode === 'preview' ? '<meta name="robots" content="noindex">' : ''}
+  ${structuredData(record, siteUrl, article ? issue : null)}
   <link rel="preload" href="/node_modules/@fontsource/barlow/files/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/node_modules/@fontsource/barlow/files/barlow-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -121,7 +268,7 @@ export function renderPage(record, manifest, mode) {
     </nav>
   </header>
   <main id="main" class="sd-editorial__main" tabindex="-1">
-    ${article ? renderArticle(record, manifest, issue, mode) : renderIssue(record, mode)}
+    ${content}
   </main>
   <footer class="sd-footer sd-pin">
     <nav aria-label="Footer">

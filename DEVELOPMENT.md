@@ -332,7 +332,10 @@ serves production on the Worker's own `workers.dev` URL and attaches no custom d
 When the domain is set, the build injects canonical, Open Graph, Twitter
 card and favicon metadata, and emits `robots.txt` and `sitemap.xml` from the pages actually
 included in that editorial mode. Preview and local builds omit the sitemap and disallow
-crawling.
+crawling. With the domain set, the home page, articles, issues and section pages also carry
+schema.org JSON-LD: `WebSite` on the home page, `Article` with its breadcrumb, sources and any
+medical reviewer on articles, and `CollectionPage` on issues and sections. Each section with at
+least one story gets a page at `/sections/<slug>/`, linked from its articles' section label.
 
 `public/_headers` is copied into the deployment. It sets `nosniff`, a strict referrer
 policy, a restrictive permissions policy, frame denial, HSTS and a CSP limited to

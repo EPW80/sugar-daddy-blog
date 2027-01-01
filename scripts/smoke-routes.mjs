@@ -8,12 +8,17 @@ const originalPages = [
   { path: '/articles/sunday-wind-down/', title: 'The Sunday wind-down' },
   { path: '/articles/training-on-a-busy-week/', title: 'Training on a busy week' },
   { path: '/articles/questions-before-bloodwork/', title: 'What to ask before bloodwork' },
+  { path: '/sections/raw-sugar/', title: 'Raw Sugar' },
+  { path: '/sections/sugar-levels/', title: 'Sugar Levels' },
+  { path: '/sections/sweet-dreams/', title: 'Sweet Dreams' },
 ];
+// The fixture's draft-only story exists in preview builds, where its section page links to it.
+const previewPages = [{ path: '/articles/preview-only/', title: 'Draft-only fixture' }];
 
 function editorialLinks(node) {
   const href = node.tagName === 'a' && node.attrs.find(({ name }) => name === 'href')?.value;
   return [
-    ...(href && /^\/(issues|articles)\//.test(href) ? [href] : []),
+    ...(href && /^\/(issues|articles|sections)\//.test(href) ? [href] : []),
     ...(node.childNodes ?? []).flatMap(editorialLinks),
   ];
 }
@@ -37,7 +42,12 @@ async function main() {
     ? JSON.parse(await readFile(process.env.SD_EDITORIAL_RELEASE_FILE, 'utf8'))
     : undefined;
   if (release) assert.equal(release.mode, editorial, 'Smoke mode must match the release manifest.');
-  const editorialPages = release?.pages ?? (editorial === 'hidden' ? [] : originalPages);
+  const fixturePages = {
+    hidden: [],
+    preview: [...originalPages, ...previewPages],
+    published: originalPages,
+  };
+  const editorialPages = release?.pages ?? fixturePages[editorial];
   const access = process.argv.includes('--access');
   const accessHeaders = access ? stagingAccess(baseUrl) : {};
   if (access) await assertProtected(baseUrl, ['/', ...editorialPages.map(({ path }) => path)]);
@@ -127,7 +137,7 @@ async function main() {
   const entryPages = [homeHtml, signupHtml, standardsHtml, offerHtml];
   const editorialHtml = [];
   for (const { path, title } of editorialPages) {
-    assert.match(path, /^\/(issues|articles)\/[a-z0-9-]+\/$/);
+    assert.match(path, /^\/(issues|articles|sections)\/[a-z0-9-]+\/$/);
     const page = await expectStatus(path, 200);
     const html = await page.text();
     assert.match(html, /href="\/projects\/">Projects<\/a>/);

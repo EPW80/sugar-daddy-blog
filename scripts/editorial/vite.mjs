@@ -4,10 +4,10 @@ import { dirname, relative, resolve } from 'node:path';
 import { loadManifest } from './content.mjs';
 import { renderEntryLinks, renderPage } from './render.mjs';
 
-export async function editorialBuild({ root, building, serving, mode, source }) {
+export async function editorialBuild({ root, building, serving, mode, source, siteUrl = '' }) {
   const manifest = await loadManifest(mode, source);
   const htmlByPath = new Map(
-    manifest.pages.map((doc) => [doc.path, renderPage(doc, manifest, mode)]),
+    manifest.pages.map((doc) => [doc.path, renderPage(doc, manifest, mode, siteUrl)]),
   );
   const temporaryRoot = resolve(root, '.editorial-build');
   const entries = new Map();

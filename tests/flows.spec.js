@@ -292,6 +292,7 @@ test('every enabled link and fragment resolves; catalog and footer work on mobil
     '/inner-circle/',
     '/issues/01/',
     '/articles/sunday-wind-down/',
+    '/sections/sweet-dreams/',
     '/editorial-standards/',
     '/404.html',
   ]) {
@@ -448,6 +449,7 @@ test('story and newsletter links are readable on every ground', async ({ page })
     '/?sd_popup=0&sd_intro=0',
     '/issues/01/',
     '/articles/sunday-wind-down/',
+    '/sections/sweet-dreams/',
     '/inner-circle/',
     '/404.html',
   ]) {
@@ -468,6 +470,7 @@ const everyPage = [
   '/terms/',
   '/issues/01/',
   '/articles/sunday-wind-down/',
+  '/sections/sweet-dreams/',
 ];
 
 test('every page has the same footer', async ({ page }) => {
@@ -540,11 +543,12 @@ test('reading pages share one left edge and the footer fills short pages', async
   }
 });
 
-test('an article links back to its section', async ({ page }) => {
+test('an article links back to its section page', async ({ page }) => {
   await page.goto('/articles/sunday-wind-down/');
   await page.getByRole('link', { name: 'Sweet Dreams' }).click();
-  await expect(page).toHaveURL(/\/#sd-section-sweet-dreams$/);
-  await expect(page.locator('#sd-section-sweet-dreams')).toBeInViewport();
+  await expect(page).toHaveURL(/\/sections\/sweet-dreams\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Sweet Dreams' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /The Sunday wind-down/ })).toBeVisible();
 });
 
 test('a card with a story opens it from the artwork; other cards stay inert', async ({ page }) => {
