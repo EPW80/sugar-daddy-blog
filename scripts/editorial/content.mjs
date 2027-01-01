@@ -1,12 +1,40 @@
 import { createClient } from '@sanity/client';
 
 export const apiVersion = '2025-02-19';
+// topics and description match the section cards on the home page.
 export const sections = {
-  'raw-sugar': { image: 'sd-c1.svg', link: 'Read the training story' },
-  'sugar-levels': { image: 'sd-c2.svg' },
-  'daddy-issues': { image: 'sd-c3.svg' },
-  'sweet-dreams': { image: 'sd-c4.svg', link: 'Read the sleep story' },
-  'sugar-coat': { image: 'sd-c5.svg', link: 'Read the skin story' },
+  'raw-sugar': {
+    image: 'sd-c1.svg',
+    link: 'Read the training story',
+    topics: 'Fitness, strength and training',
+    description:
+      'Real programs and heavier lifts. Workouts built for men with jobs, kids and bad knees.',
+  },
+  'sugar-levels': {
+    image: 'sd-c2.svg',
+    topics: 'Nutrition, metabolism and bloodwork',
+    description: 'Know your numbers. Eat like an adult. What your labs are actually telling you.',
+  },
+  'daddy-issues': {
+    image: 'sd-c3.svg',
+    topics: 'Mental health, stress and mindset',
+    description:
+      'Stress, burnout, anger, loneliness. The stuff men don’t talk about, talked about.',
+  },
+  'sweet-dreams': {
+    image: 'sd-c4.svg',
+    link: 'Read the sleep story',
+    topics: 'Sleep, recovery and longevity',
+    description:
+      'Better sleep, faster recovery, and the habits that keep you in the game longer.',
+  },
+  'sugar-coat': {
+    image: 'sd-c5.svg',
+    link: 'Read the skin story',
+    topics: 'Grooming, skin and style',
+    description:
+      'Skin, hair, beard and fit. Look like you have your life together, then actually do.',
+  },
 };
 export const sampleIssueSlug = '01';
 
@@ -213,6 +241,14 @@ export function createManifest(documents, mode) {
   const articles = normalized
     .filter((doc) => doc._type === 'article')
     .map((doc) => validate(doc, () => article(doc, sectionById, mode)));
+  // A section gets its own page once it has a story, so no empty page is published.
+  const sectionPages = [...sectionById.values()].filter((section) =>
+    articles.some((doc) => doc.section === section),
+  );
+  for (const section of sectionPages) {
+    section.path = `/sections/${section.slug}/`;
+    section.articles = articles.filter((doc) => doc.section === section);
+  }
   const articleById = new Map(articles.map((doc) => [baseId(doc._id), doc]));
   const issues = normalized
     .filter((doc) => doc._type === 'issue')
@@ -221,7 +257,8 @@ export function createManifest(documents, mode) {
   return {
     articles,
     issues,
-    pages: [...issues, ...articles],
+    sections: sectionPages,
+    pages: [...issues, ...articles, ...sectionPages],
     currentIssue: issues[0],
     sampleIssue: issues.find(({ slug }) => slug === sampleIssueSlug),
     articleById,

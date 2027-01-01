@@ -193,6 +193,8 @@ test('withdrawing a story removes its route and links, and corrections render as
   reviewed.reviewer.reviewedAt = '2026-12-01';
   const manifest = createManifest(documents, 'published');
   assert.ok(!manifest.pages.some(({ path }) => path.includes('training-on-a-busy-week')));
+  // Raw Sugar has no other story, so its section page is withdrawn too.
+  assert.ok(!manifest.pages.some(({ path }) => path === '/sections/raw-sugar/'));
   for (const page of manifest.pages) {
     assert.doesNotMatch(
       renderPage(page, manifest, 'published'),
@@ -328,6 +330,71 @@ test('the projection preserves draft labels, revisions, related links, review an
   }
 });
 
+test('sections with stories get their own page, linked from their articles', () => {
+  const manifest = createManifest(fixtures('published'), 'published');
+  assert.deepEqual(
+    manifest.sections.map(({ path }) => path),
+    ['/sections/raw-sugar/', '/sections/sugar-levels/', '/sections/sweet-dreams/'],
+  );
+  assert.ok(manifest.pages.includes(manifest.sections[0]));
+  const page = renderPage(manifest.sections[0], manifest, 'published');
+  assert.match(page, /<title>Raw Sugar: fitness, strength and training — Sugar Daddy<\/title>/);
+  assert.match(page, /<h1>Raw Sugar<\/h1>/);
+  assert.match(page, /href="\/articles\/training-on-a-busy-week\/"/);
+  assert.doesNotMatch(page, /Cover story/);
+  const article = renderPage(manifest.articles[1], manifest, 'published');
+  assert.match(article, /<a href="\/sections\/raw-sugar\/">Raw Sugar<\/a>/);
+});
+
+test('structured data describes each page and needs the site URL', () => {
+  const documents = fixtures('published');
+  const reviewed = documents.find((doc) => doc.requiresMedicalReview);
+  reviewed.title = 'Questions </script><script>alert(1)</script>';
+  reviewed.corrections = [{ date: '2026-12-02', note: 'Updated a source.' }];
+  const manifest = createManifest(documents, 'published');
+  const siteUrl = 'https://fixture.example';
+  const data = (record) => {
+    const html = renderPage(record, manifest, 'published', siteUrl);
+    const scripts = html.match(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g);
+    assert.equal(scripts.length, 1);
+    const json = scripts[0].replace(/^<script[^>]*>|<\/script>$/g, '');
+    assert.doesNotMatch(json, /</);
+    return JSON.parse(json)['@graph'];
+  };
+  for (const page of manifest.pages) {
+    assert.doesNotMatch(renderPage(page, manifest, 'published'), /application\/ld\+json/);
+  }
+  const [webPage, article] = data(
+    manifest.articles.find(({ slug }) => slug === 'questions-before-bloodwork'),
+  );
+  assert.equal(article['@type'], 'Article');
+  assert.equal(article.datePublished, '2026-11-29');
+  assert.equal(article.dateModified, '2026-12-02');
+  assert.equal(article.author.url, `${siteUrl}/editorial-standards/`);
+  assert.equal(article.isPartOf.url, `${siteUrl}/issues/01/`);
+  assert.equal(article.citation[0].url, 'https://example.com/source');
+  assert.equal(webPage.reviewedBy.name, 'Example Reviewer');
+  assert.equal(webPage.lastReviewed, '2026-11-27');
+  assert.deepEqual(
+    webPage.breadcrumb.itemListElement.map(({ item }) => item),
+    [
+      `${siteUrl}/`,
+      `${siteUrl}/sections/sugar-levels/`,
+      `${siteUrl}/articles/questions-before-bloodwork/`,
+    ],
+  );
+  const [unreviewed] = data(manifest.articles[0]);
+  assert.ok(!('reviewedBy' in unreviewed));
+  const [collection] = data(manifest.sections[0]);
+  assert.equal(collection['@type'], 'CollectionPage');
+  assert.deepEqual(
+    collection.mainEntity.itemListElement.map(({ url }) => url),
+    [`${siteUrl}/articles/training-on-a-busy-week/`],
+  );
+  const [issue] = data(manifest.currentIssue);
+  assert.equal(issue.mainEntity.itemListElement.length, 3);
+});
+
 test('Vite emits the appropriate HTML and metadata for all three modes', async (t) => {
   const previous = { ...process.env };
   t.after(() => {
@@ -349,7 +416,8 @@ test('Vite emits the appropriate HTML and metadata for all three modes', async (
     const article = output.get('articles/sunday-wind-down/index.html');
     const issue = output.get('issues/01/index.html');
     const home = output.get('index.html');
-    assert.equal(Boolean(article && issue), mode !== 'hidden');
+    const section = output.get('sections/sweet-dreams/index.html');
+    assert.equal(Boolean(article && issue && section), mode !== 'hidden');
     assert.equal(output.has('articles/preview-only/index.html'), mode === 'preview');
     assert.equal(/href="\/issues\/01\//.test(home), mode !== 'hidden');
     assert.equal(/First stories are on the way/.test(home), mode === 'hidden');
@@ -363,6 +431,7 @@ test('Vite emits the appropriate HTML and metadata for all three modes', async (
       assert.match(article, /name="robots" content="noindex"/);
       assert.ok(!output.has('sitemap.xml'));
       assert.match(output.get('robots.txt'), /Disallow: \//);
+      assert.doesNotMatch(article, /application\/ld\+json/);
     }
     if (mode === 'published') {
       assert.match(article, /Published fixture text/);
@@ -374,6 +443,13 @@ test('Vite emits the appropriate HTML and metadata for all three modes', async (
       );
       assert.match(output.get('sitemap.xml'), /\/issues\/01\/<\/loc>/);
       assert.doesNotMatch(output.get('sitemap.xml'), /preview-only/);
+      assert.match(output.get('sitemap.xml'), /\/sections\/sweet-dreams\/<\/loc>/);
+      assert.match(
+        section,
+        /rel="canonical" href="https:\/\/fixture\.example\/sections\/sweet-dreams\//,
+      );
+      assert.match(article, /"@type":"Article"/);
+      assert.match(home, /"@type":"WebSite"/);
     }
   }
 });

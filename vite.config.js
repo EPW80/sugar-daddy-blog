@@ -171,6 +171,31 @@ function siteMetadata({ pages, siteUrl, staging, editorialMode, projectsAnalytic
       addName('theme-color', '#2b0a12');
       if (staging || editorialMode === 'preview') addName('robots', 'noindex');
 
+      if (path === '/' && siteUrl && !html.includes('application/ld+json')) {
+        const json = JSON.stringify({
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'WebSite',
+              '@id': `${siteUrl}/#website`,
+              url: `${siteUrl}/`,
+              name: 'Sugar Daddy',
+              description: description
+                .replaceAll('&quot;', '"')
+                .replaceAll('&#39;', "'")
+                .replaceAll('&amp;', '&'),
+              publisher: { '@id': `${siteUrl}/#organization` },
+            },
+            {
+              '@type': 'Organization',
+              '@id': `${siteUrl}/#organization`,
+              name: 'Sugar Daddy',
+              url: `${siteUrl}/`,
+            },
+          ],
+        });
+        tags.push(`<script type="application/ld+json">${json.replaceAll('<', '\\u003c')}</script>`);
+      }
       if (path && siteUrl) {
         addLink('canonical', `${siteUrl}${path}`);
         addMeta('og:url', `${siteUrl}${path}`);
@@ -302,7 +327,14 @@ export default defineConfig(async ({ command, mode, isPreview }) => {
   )
     throw new Error('Use --mode staging for an editorial preview build.');
   const root = fileURLToPath(new URL('.', import.meta.url));
-  const editorial = await editorialBuild({ root, building, serving, mode: editorialMode, source });
+  const editorial = await editorialBuild({
+    root,
+    building,
+    serving,
+    mode: editorialMode,
+    source,
+    siteUrl: staging ? '' : siteUrl,
+  });
   const pages = new Map(Object.entries(sitePages));
   for (const [file, { path }] of editorial.entries) pages.set(file, path);
   return {

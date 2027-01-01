@@ -8,12 +8,15 @@ const originalPages = [
   { path: '/articles/sunday-wind-down/', title: 'The Sunday wind-down' },
   { path: '/articles/training-on-a-busy-week/', title: 'Training on a busy week' },
   { path: '/articles/questions-before-bloodwork/', title: 'What to ask before bloodwork' },
+  { path: '/sections/raw-sugar/', title: 'Raw Sugar' },
+  { path: '/sections/sugar-levels/', title: 'Sugar Levels' },
+  { path: '/sections/sweet-dreams/', title: 'Sweet Dreams' },
 ];
 
 function editorialLinks(node) {
   const href = node.tagName === 'a' && node.attrs.find(({ name }) => name === 'href')?.value;
   return [
-    ...(href && /^\/(issues|articles)\//.test(href) ? [href] : []),
+    ...(href && /^\/(issues|articles|sections)\//.test(href) ? [href] : []),
     ...(node.childNodes ?? []).flatMap(editorialLinks),
   ];
 }
@@ -127,7 +130,7 @@ async function main() {
   const entryPages = [homeHtml, signupHtml, standardsHtml, offerHtml];
   const editorialHtml = [];
   for (const { path, title } of editorialPages) {
-    assert.match(path, /^\/(issues|articles)\/[a-z0-9-]+\/$/);
+    assert.match(path, /^\/(issues|articles|sections)\/[a-z0-9-]+\/$/);
     const page = await expectStatus(path, 200);
     const html = await page.text();
     assert.match(html, /href="\/projects\/">Projects<\/a>/);
