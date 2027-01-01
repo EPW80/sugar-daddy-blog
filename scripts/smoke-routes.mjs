@@ -12,6 +12,8 @@ const originalPages = [
   { path: '/sections/sugar-levels/', title: 'Sugar Levels' },
   { path: '/sections/sweet-dreams/', title: 'Sweet Dreams' },
 ];
+// The fixture's draft-only story exists in preview builds, where its section page links to it.
+const previewPages = [{ path: '/articles/preview-only/', title: 'Draft-only fixture' }];
 
 function editorialLinks(node) {
   const href = node.tagName === 'a' && node.attrs.find(({ name }) => name === 'href')?.value;
@@ -40,7 +42,12 @@ async function main() {
     ? JSON.parse(await readFile(process.env.SD_EDITORIAL_RELEASE_FILE, 'utf8'))
     : undefined;
   if (release) assert.equal(release.mode, editorial, 'Smoke mode must match the release manifest.');
-  const editorialPages = release?.pages ?? (editorial === 'hidden' ? [] : originalPages);
+  const fixturePages = {
+    hidden: [],
+    preview: [...originalPages, ...previewPages],
+    published: originalPages,
+  };
+  const editorialPages = release?.pages ?? fixturePages[editorial];
   const access = process.argv.includes('--access');
   const accessHeaders = access ? stagingAccess(baseUrl) : {};
   if (access) await assertProtected(baseUrl, ['/', ...editorialPages.map(({ path }) => path)]);
