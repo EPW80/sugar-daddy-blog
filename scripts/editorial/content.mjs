@@ -25,8 +25,7 @@ export const sections = {
     image: 'sd-c4.svg',
     link: 'Read the sleep story',
     topics: 'Sleep, recovery and longevity',
-    description:
-      'Better sleep, faster recovery, and the habits that keep you in the game longer.',
+    description: 'Better sleep, faster recovery, and the habits that keep you in the game longer.',
   },
   'sugar-coat': {
     image: 'sd-c5.svg',
